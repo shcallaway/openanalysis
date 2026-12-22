@@ -6,7 +6,7 @@ A DJ's most valuable work is the prep layered on audio files: beat grids (with t
 
 Status: spec 1.0.0, private repository, not published.
 
-Not affiliated with OALabs' "OpenAnalysis" malware-research project. The schema `$id`s use the placeholder host `openanalysis.dev`, which is provisional until a domain is chosen.
+Not affiliated with OALabs' "OpenAnalysis" malware-research project. The canonical domain is `openanalysis.dev`; the schema `$id`s use it.
 
 ## What is in here
 
