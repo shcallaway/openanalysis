@@ -1,0 +1,5 @@
+opentrackid is dual-licensed by content type:
+
+- Specification, JSON Schemas and examples (spec/, schema/, examples/):
+  Creative Commons Attribution 4.0 International (CC BY 4.0), see LICENSE-CC-BY-4.0.
+- Source code (crates/, scripts/, .github/): Apache License 2.0, see LICENSE-APACHE.
