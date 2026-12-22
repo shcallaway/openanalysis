@@ -1,10 +1,12 @@
-# opentrackid
+# opentrack
 
 An open format for DJ track analysis: beat grids, cues, key and more.
 
-A DJ's most valuable work is the prep layered on audio files: beat grids (with tempo changes), hot and memory cues, loops, keys, phrases and crates. Every app keeps it in its own closed format. opentrackid is a small, documented JSON format for that data, with a JSON Schema, a conformance corpus and a Rust validator.
+A DJ's most valuable work is the prep layered on audio files: beat grids (with tempo changes), hot and memory cues, loops, keys, phrases and crates. Every app keeps it in its own closed format. opentrack is a small, documented JSON format for that data, with a JSON Schema, a conformance corpus and a Rust validator.
 
 Status: spec 1.0.0, private repository, not published.
+
+Not to be confused with the opentrack head-tracking app. The schema `$id`s use the placeholder host `opentrack.page`, which is provisional until a domain is chosen.
 
 ## What is in here
 
@@ -14,12 +16,12 @@ Status: spec 1.0.0, private repository, not published.
 | `spec/VERSIONING.md`, `spec/CHANGELOG.md` | Compatibility rules and history |
 | `schema/` | JSON Schema 2020-12: `document`, `track` (sidecar layout) and `library` (library layout) |
 | `examples/` | Valid documents; `examples/invalid/` holds documents that MUST be rejected |
-| `crates/opentrackid` | Rust library: serde types, schema check, semantic checks, round-trip check |
-| `crates/opentrackid-cli` | The `opentrackid` command-line validator |
+| `crates/opentrack` | Rust library: serde types, schema check, semantic checks, round-trip check |
+| `crates/opentrack-cli` | The `opentrack` command-line validator |
 
 ## The format in 30 seconds
 
-- One document type, two layouts. A **sidecar** holds one track and sits next to the audio as `<audio file name>.otid.json` (for example `Drop.mp3.otid.json`). A **library** file holds many tracks plus the crate (folder and playlist) tree, in any `*.otid.json` file.
+- One document type, two layouts. A **sidecar** holds one track and sits next to the audio as `<audio file name>.ot.json` (for example `Drop.mp3.ot.json`). A **library** file holds many tracks plus the crate (folder and playlist) tree, in any `*.ot.json` file.
 - Tracks are identified by a minted UUID, with `audio_sha256` (hash of the audio stream, so tag edits do not change it) as evidence.
 - Every time position is in seconds on a named timeline (`gapless-v1`), so it maps to exactly one sample.
 - Anything a user edited is marked `source.method: "user"`, so importers do not overwrite it. App-specific data goes in reverse-DNS `ext` blocks that every tool must preserve.
@@ -28,7 +30,7 @@ A trimmed sidecar:
 
 ```json
 {
-  "format": "opentrackid",
+  "format": "opentrack",
   "version": "1.0",
   "tracks": [{
     "id": "0193f6a2-7c1e-7b52-9a40-3d2f5e8c1a77",
@@ -43,22 +45,22 @@ A trimmed sidecar:
 }
 ```
 
-Full examples: [`examples/Drop.mp3.otid.json`](examples/Drop.mp3.otid.json) (tempo change, cues, loops, key, phrases, waveform) and [`examples/library.otid.json`](examples/library.otid.json) (crates).
+Full examples: [`examples/Drop.mp3.ot.json`](examples/Drop.mp3.ot.json) (tempo change, cues, loops, key, phrases, waveform) and [`examples/library.ot.json`](examples/library.ot.json) (crates).
 
 ## Quickstart
 
 ```sh
 cargo build
-target/debug/opentrackid validate examples/*.otid.json
+target/debug/opentrack validate examples/*.ot.json
 scripts/smoke.sh        # valid examples must pass, invalid ones must fail
 ```
 
-`opentrackid validate <file...>` exits 0 when every file is valid and 1 otherwise. It checks the JSON Schema, the rules the schema cannot express (marker order, cues and phrases within the duration, unique cue slots, waveform length, crate references) and that reading then writing the document keeps every value, `ext` blocks included.
+`opentrack validate <file...>` exits 0 when every file is valid and 1 otherwise. It checks the JSON Schema, the rules the schema cannot express (marker order, cues and phrases within the duration, unique cue slots, waveform length, crate references) and that reading then writing the document keeps every value, `ext` blocks included.
 
 Use the library from Rust:
 
 ```rust
-let report = opentrackid::validate_str(&text, opentrackid::Layout::Auto);
+let report = opentrack::validate_str(&text, opentrack::Layout::Auto);
 for e in &report.errors { eprintln!("{e}"); }
 ```
 

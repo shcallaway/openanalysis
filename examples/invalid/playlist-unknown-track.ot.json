@@ -1,5 +1,5 @@
 {
-  "format": "opentrackid",
+  "format": "opentrack",
   "version": "1.0",
   "generator": {
     "name": "DJC",
@@ -115,7 +115,7 @@
           }
         },
         "waveform": {
-          "bins": 16,
+          "bins": 8,
           "bands": [
             "low",
             "mid",
@@ -179,6 +179,16 @@
           "status": "keep"
         }
       }
+    }
+  ],
+  "collections": [
+    {
+      "type": "playlist",
+      "id": "0193f6a2-8000-7000-8000-0000000000aa",
+      "name": "Broken",
+      "tracks": [
+        "0193f6a2-0000-7000-8000-ffffffffffff"
+      ]
     }
   ]
 }
