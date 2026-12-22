@@ -1,5 +1,5 @@
 {
-  "format": "opentrack",
+  "format": "openanalysis",
   "version": "1.0",
   "generator": {
     "name": "DJC",
@@ -9,6 +9,20 @@
     {
       "id": "0193f6a2-7c1e-7b52-9a40-3d2f5e8c1a77",
       "updated": "2026-12-22T21:39:00Z",
+      "identity": {
+        "audio_sha256": "8a9989c445db2b04e9ded8e565833baf2e53f1c0c271cca0b61e29421cb60baa",
+        "file_sha256": "fd5dcfad862ff9c4849d4eefeb091c5742103be42a657613afcc818003ff0e8a",
+        "size_bytes": 9521266,
+        "chromaprint": {
+          "version": 1,
+          "fingerprint": "AQADtEmUaEkSRZEGAAAA",
+          "duration": 237
+        },
+        "isrc": "USRC17607839",
+        "path_hints": [
+          "Music/Hip-Hop/Example Artist - Example Title.mp3"
+        ]
+      },
       "audio": {
         "container": "mp3",
         "sample_rate": 44100,
@@ -149,7 +163,7 @@
           "kind": "loop",
           "slot": 2,
           "time": 45.512,
-          "end": 49.262,
+          "end": 10.0,
           "name": "2-bar loop",
           "color": "#00c853"
         },

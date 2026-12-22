@@ -1,6 +1,6 @@
 {
-  "format": "opentrack",
-  "version": "1.0",
+  "format": "openanalysis",
+  "version": "2.0",
   "generator": {
     "name": "DJC",
     "version": "1.8.0"
@@ -10,7 +10,7 @@
       "id": "0193f6a2-7c1e-7b52-9a40-3d2f5e8c1a77",
       "updated": "2026-12-22T21:39:00Z",
       "identity": {
-        "audio_sha256": "XYZ",
+        "audio_sha256": "8a9989c445db2b04e9ded8e565833baf2e53f1c0c271cca0b61e29421cb60baa",
         "file_sha256": "fd5dcfad862ff9c4849d4eefeb091c5742103be42a657613afcc818003ff0e8a",
         "size_bytes": 9521266,
         "chromaprint": {

@@ -1,6 +1,6 @@
 [package]
-name = "opentrack-cli"
-description = "Command-line validator for opentrack documents"
+name = "openanalysis-cli"
+description = "Command-line validator for openanalysis documents"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,9 +8,9 @@ repository.workspace = true
 publish.workspace = true
 
 [[bin]]
-name = "opentrack"
+name = "openanalysis"
 path = "src/main.rs"
 
 [dependencies]
-opentrack = { path = "../opentrack" }
+openanalysis = { path = "../openanalysis" }
 clap = { version = "4", features = ["derive"] }

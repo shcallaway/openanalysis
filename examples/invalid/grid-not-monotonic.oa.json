@@ -1,5 +1,5 @@
 {
-  "format": "opentrack",
+  "format": "openanalysis",
   "version": "1.0",
   "generator": {
     "name": "DJC",
@@ -47,21 +47,18 @@
         ],
         "comment": "Opener",
         "date_added": "2026-08-20T10:24:34Z",
-        "bpm": 128,
-        "bpm_guess": 128
+        "bpm": 128
       },
       "analysis": {
         "grid": {
           "markers": [
             {
-              "time": 0.512,
-              "beats_to_next": 128,
-              "bar_beat": 1
+              "time": 60.512,
+              "beats_to_next": 128
             },
             {
-              "time": 60.512,
-              "bpm": 126.0,
-              "bar_beat": 1
+              "time": 0.512,
+              "bpm": 126.0
             }
           ],
           "beats_per_bar": 4,

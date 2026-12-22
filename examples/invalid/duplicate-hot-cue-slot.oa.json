@@ -1,5 +1,5 @@
 {
-  "format": "opentrack",
+  "format": "openanalysis",
   "version": "1.0",
   "generator": {
     "name": "DJC",
@@ -144,7 +144,7 @@
         },
         {
           "kind": "cue",
-          "slot": 1,
+          "slot": 0,
           "time": 45.512,
           "name": "Drop",
           "color": "#ff0000"
@@ -163,7 +163,7 @@
           "kind": "loop",
           "slot": 2,
           "time": 45.512,
-          "end": 10.0,
+          "end": 49.262,
           "name": "2-bar loop",
           "color": "#00c853"
         },

@@ -1,6 +1,6 @@
 {
-  "format": "opentrack",
-  "version": "2.0",
+  "format": "openanalysis",
+  "version": "1.0",
   "generator": {
     "name": "DJC",
     "version": "1.8.0"
@@ -151,7 +151,7 @@
         },
         {
           "kind": "cue",
-          "time": 121.464381,
+          "time": 999.0,
           "name": "Breakdown"
         },
         {
