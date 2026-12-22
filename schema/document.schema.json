@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://opentrack.page/schema/1.0/document.schema.json",
-  "title": "opentrack document",
-  "description": "An opentrack document: one or more tracks plus optional collections. Sidecar and library layouts share this schema; see track.schema.json and library.schema.json for the layout constraints.",
+  "$id": "https://openanalysis.dev/schema/1.0/document.schema.json",
+  "title": "openanalysis document",
+  "description": "An openanalysis document: one or more tracks plus optional collections. Sidecar and library layouts share this schema; see track.schema.json and library.schema.json for the layout constraints.",
   "type": "object",
   "required": [
     "format",
@@ -15,7 +15,7 @@
       "type": "string"
     },
     "format": {
-      "const": "opentrack"
+      "const": "openanalysis"
     },
     "version": {
       "type": "string",

@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # Conformance smoke run: every file in examples/ must validate, every file in
-# examples/invalid/ must be rejected. Usage: scripts/smoke.sh [path/to/opentrack]
+# examples/invalid/ must be rejected. Usage: scripts/smoke.sh [path/to/openanalysis]
 set -uo pipefail
 cd "$(dirname "$0")/.."
-bin="${1:-target/debug/opentrack}"
+bin="${1:-target/debug/openanalysis}"
 status=0
 
 echo "== valid examples (must pass) =="
-if ! "$bin" validate examples/*.ot.json; then
+if ! "$bin" validate examples/*.oa.json; then
   echo "FAIL: a valid example was rejected" >&2
   status=1
 fi
 
 echo
 echo "== invalid examples (must fail) =="
-for f in examples/invalid/*.ot.json; do
+for f in examples/invalid/*.oa.json; do
   if out=$("$bin" validate "$f"); then
     echo "UNEXPECTED PASS $f" >&2
     status=1

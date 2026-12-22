@@ -1,10 +1,10 @@
 [workspace]
 resolver = "2"
-members = ["crates/opentrack", "crates/opentrack-cli"]
+members = ["crates/openanalysis", "crates/openanalysis-cli"]
 
 [workspace.package]
 version = "1.0.0"
 edition = "2021"
 license = "Apache-2.0"
-repository = "https://github.com/shcallaway/opentrack"
+repository = "https://github.com/shcallaway/openanalysis"
 publish = false

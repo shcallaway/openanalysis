@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://opentrack.page/schema/1.0/track.schema.json",
-  "title": "opentrack sidecar document",
-  "description": "Sidecar layout: exactly one track and no collections. Stored as <audio file name>.ot.json.",
+  "$id": "https://openanalysis.dev/schema/1.0/track.schema.json",
+  "title": "openanalysis sidecar document",
+  "description": "Sidecar layout: exactly one track and no collections. Stored as <audio file name>.oa.json.",
   "allOf": [
     {
       "$ref": "document.schema.json"

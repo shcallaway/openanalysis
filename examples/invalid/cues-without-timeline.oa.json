@@ -1,5 +1,5 @@
 {
-  "format": "opentrack",
+  "format": "openanalysis",
   "version": "1.0",
   "generator": {
     "name": "DJC",
@@ -22,13 +22,6 @@
         "path_hints": [
           "Music/Hip-Hop/Example Artist - Example Title.mp3"
         ]
-      },
-      "audio": {
-        "container": "mp3",
-        "sample_rate": 44100,
-        "channels": 2,
-        "duration": 237.74,
-        "timeline": "gapless-v1"
       },
       "metadata": {
         "title": "Example Title",
@@ -144,7 +137,7 @@
         },
         {
           "kind": "cue",
-          "slot": 0,
+          "slot": 1,
           "time": 45.512,
           "name": "Drop",
           "color": "#ff0000"

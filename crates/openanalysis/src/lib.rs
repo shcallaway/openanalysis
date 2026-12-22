@@ -1,4 +1,4 @@
-//! Reference types and validator for opentrack, an open format for DJ track analysis:
+//! Reference types and validator for openanalysis, an open format for DJ track analysis:
 //! beat grids, cues, key and more.
 //!
 //! [`validate_str`] runs, in order: strict JSON parsing (no duplicate keys), the JSON
