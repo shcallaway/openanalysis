@@ -1,6 +1,6 @@
 {
-  "format": "opentrackid",
-  "version": "2.0",
+  "format": "opentrack",
+  "version": "1.0",
   "generator": {
     "name": "DJC",
     "version": "1.8.0"
@@ -175,7 +175,7 @@
         }
       ],
       "ext": {
-        "com.sherwoodcallaway.djc": {
+        "djc": {
           "status": "keep"
         }
       }

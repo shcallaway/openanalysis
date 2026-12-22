@@ -1,12 +1,12 @@
-//! `opentrackid validate <file...>`
+//! `opentrack validate <file...>`
 
 use clap::{Parser, Subcommand, ValueEnum};
-use opentrackid::{validate_str, Layout};
+use opentrack::{validate_str, Layout};
 use std::process::ExitCode;
 
 #[derive(Parser)]
 #[command(
-    name = "opentrackid",
+    name = "opentrack",
     version,
     about = "An open format for DJ track analysis: beat grids, cues, key and more."
 )]

@@ -1,5 +1,5 @@
 {
-  "format": "opentrackid",
+  "format": "opentrack",
   "version": "1.0",
   "generator": {
     "name": "DJC",
@@ -41,7 +41,7 @@
         ],
         "year": 2024,
         "rating": 4,
-        "color": "red",
+        "color": "#ff0017",
         "tags": [
           "Hip-Hop/Rap"
         ],
@@ -163,7 +163,7 @@
           "kind": "loop",
           "slot": 2,
           "time": 45.512,
-          "end": 49.262,
+          "end": 10.0,
           "name": "2-bar loop",
           "color": "#00c853"
         },

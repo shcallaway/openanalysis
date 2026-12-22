@@ -1,6 +1,6 @@
 [package]
-name = "opentrackid-cli"
-description = "Command-line validator for opentrackid documents"
+name = "opentrack-cli"
+description = "Command-line validator for opentrack documents"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,9 +8,9 @@ repository.workspace = true
 publish.workspace = true
 
 [[bin]]
-name = "opentrackid"
+name = "opentrack"
 path = "src/main.rs"
 
 [dependencies]
-opentrackid = { path = "../opentrackid" }
+opentrack = { path = "../opentrack" }
 clap = { version = "4", features = ["derive"] }

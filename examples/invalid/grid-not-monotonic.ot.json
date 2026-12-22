@@ -1,5 +1,5 @@
 {
-  "format": "opentrackid",
+  "format": "opentrack",
   "version": "1.0",
   "generator": {
     "name": "DJC",
@@ -53,14 +53,12 @@
         "grid": {
           "markers": [
             {
-              "time": 0.512,
-              "beats_to_next": 128,
-              "bar_beat": 1
+              "time": 60.512,
+              "beats_to_next": 128
             },
             {
-              "time": 60.512,
-              "bpm": 126.0,
-              "bar_beat": 1
+              "time": 0.512,
+              "bpm": 126.0
             }
           ],
           "beats_per_bar": 4,
@@ -151,7 +149,7 @@
         },
         {
           "kind": "cue",
-          "time": 999.0,
+          "time": 121.464381,
           "name": "Breakdown"
         },
         {

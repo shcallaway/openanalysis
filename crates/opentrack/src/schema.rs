@@ -8,7 +8,7 @@ use std::sync::OnceLock;
 const DOCUMENT: &str = include_str!("../../../schema/document.schema.json");
 const TRACK: &str = include_str!("../../../schema/track.schema.json");
 const LIBRARY: &str = include_str!("../../../schema/library.schema.json");
-const DOCUMENT_ID: &str = "https://opentrackid.org/schema/1.0/document.schema.json";
+const DOCUMENT_ID: &str = "https://opentrack.page/schema/1.0/document.schema.json";
 
 /// Serves the embedded document schema for `$ref`s from the track and library schemas.
 struct Embedded;

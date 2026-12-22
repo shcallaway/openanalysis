@@ -1,5 +1,5 @@
 {
-  "format": "opentrackid",
+  "format": "opentrack",
   "version": "1.0",
   "generator": {
     "name": "DJC",
@@ -47,7 +47,8 @@
         ],
         "comment": "Opener",
         "date_added": "2026-08-20T10:24:34Z",
-        "bpm": 128
+        "bpm": 128,
+        "bpm_guess": 128
       },
       "analysis": {
         "grid": {
@@ -163,7 +164,7 @@
           "kind": "loop",
           "slot": 2,
           "time": 45.512,
-          "end": 10.0,
+          "end": 49.262,
           "name": "2-bar loop",
           "color": "#00c853"
         },

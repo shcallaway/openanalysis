@@ -1,5 +1,5 @@
 {
-  "format": "opentrackid",
+  "format": "opentrack",
   "version": "1.0",
   "generator": {
     "name": "DJC",
@@ -41,7 +41,7 @@
         ],
         "year": 2024,
         "rating": 4,
-        "color": "#ff0017",
+        "color": "red",
         "tags": [
           "Hip-Hop/Rap"
         ],
@@ -59,7 +59,8 @@
             },
             {
               "time": 60.512,
-              "beats_to_next": 4
+              "bpm": 126.0,
+              "bar_beat": 1
             }
           ],
           "beats_per_bar": 4,

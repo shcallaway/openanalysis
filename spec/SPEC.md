@@ -1,4 +1,4 @@
-# opentrackid specification 1.0.0
+# opentrack specification 1.0.0
 
 > An open format for DJ track analysis: beat grids, cues, key and more.
 
@@ -10,9 +10,9 @@ The JSON Schemas in `schema/` are the machine-readable definition of the structu
 
 ## 1. Document and container
 
-1. An opentrackid document is a JSON text (RFC 8259) restricted by I-JSON (RFC 7493): UTF-8, no duplicate object keys, numbers within IEEE 754 double precision.
+1. An opentrack document is a JSON text (RFC 8259) restricted by I-JSON (RFC 7493): UTF-8, no duplicate object keys, numbers within IEEE 754 double precision.
 2. A document is an object with:
-   - `format` (REQUIRED): the string `"opentrackid"`.
+   - `format` (REQUIRED): the string `"opentrack"`.
    - `version` (REQUIRED): `"MAJOR.MINOR"` of this specification, for example `"1.0"`. See `VERSIONING.md`.
    - `tracks` (REQUIRED): array of track objects (section 3); it MAY be empty in the library layout.
    - `generator`: `{name, version}` of the tool that wrote the document.
@@ -22,8 +22,8 @@ The JSON Schemas in `schema/` are the machine-readable definition of the structu
    - `ext`: extension blocks (section 13).
    - `$schema`: a string; ignored by readers.
 3. There are two layouts of the one document type:
-   - **Sidecar:** exactly one track and no `collections`, stored next to the audio file as `<audio file name>.otid.json` (for example `Drop.mp3.otid.json`). Schema: `schema/track.schema.json`.
-   - **Library:** any number of tracks and an optional collection tree, in any file whose name ends in `.otid.json`. Writers MAY gzip it (`.otid.json.gz`). Schema: `schema/library.schema.json`.
+   - **Sidecar:** exactly one track and no `collections`, stored next to the audio file as `<audio file name>.ot.json` (for example `Drop.mp3.ot.json`). Schema: `schema/track.schema.json`.
+   - **Library:** any number of tracks and an optional collection tree, in any file whose name ends in `.ot.json`. Writers MAY gzip it (`.ot.json.gz`). Schema: `schema/library.schema.json`.
 4. Every layout validates against `schema/document.schema.json`.
 5. **Combining documents.** Readers key tracks by `id`. When two documents carry the same `id`, the track with the later `updated` timestamp wins. A track without `updated` loses against one that has it.
 6. **Formatting.** Writers SHOULD pretty-print with a 2-space indent and the key order used in the examples so that diffs stay small. To hash a document, hash its RFC 8785 canonical form, never the raw bytes.
@@ -187,7 +187,7 @@ A conforming validator checks all of these on top of the schema:
 
 ## 16. Reference implementation
 
-`crates/opentrackid` (library) and `crates/opentrackid-cli` (`opentrackid validate <file...>`) implement this specification. `examples/` is the conformance corpus: every file in `examples/` MUST validate and every file in `examples/invalid/` MUST NOT.
+`crates/opentrack` (library) and `crates/opentrack-cli` (`opentrack validate <file...>`) implement this specification. `examples/` is the conformance corpus: every file in `examples/` MUST validate and every file in `examples/invalid/` MUST NOT.
 
 ## Appendix A. Borrowed standards
 

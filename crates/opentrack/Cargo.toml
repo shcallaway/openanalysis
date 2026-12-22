@@ -1,6 +1,6 @@
 [package]
-name = "opentrackid"
-description = "Types and validator for opentrackid, an open format for DJ track analysis"
+name = "opentrack"
+description = "Types and validator for opentrack, an open format for DJ track analysis"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
