@@ -1,0 +1,760 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opentrackid.org/schema/1.0/document.schema.json",
+  "title": "opentrackid document",
+  "description": "An opentrackid document: one or more tracks plus optional collections. Sidecar and library layouts share this schema; see track.schema.json and library.schema.json for the layout constraints.",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "tracks"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "format": {
+      "const": "opentrackid"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+$",
+      "description": "MAJOR.MINOR of the spec the document follows."
+    },
+    "generator": {
+      "$ref": "#/$defs/generator"
+    },
+    "created": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/tag"
+      }
+    },
+    "tracks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/track"
+      }
+    },
+    "collections": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/collection"
+      }
+    },
+    "ext": {
+      "$ref": "#/$defs/ext"
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "Lowercase UUID (RFC 9562); version 7 recommended."
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 as 64 lowercase hex characters."
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 timestamp."
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9a-f]{6}$",
+      "description": "sRGB colour as lowercase #rrggbb."
+    },
+    "seconds": {
+      "type": "number",
+      "minimum": 0,
+      "description": "A position or length in seconds on the track's timeline."
+    },
+    "ext": {
+      "type": "object",
+      "description": "Extension blocks keyed by reverse-DNS name. Values are any JSON. Tools MUST preserve entries they do not understand.",
+      "propertyNames": {
+        "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$"
+      },
+      "additionalProperties": true
+    },
+    "source": {
+      "type": "object",
+      "description": "Who produced a block of values.",
+      "required": [
+        "method"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "enum": [
+            "user",
+            "analyzer",
+            "tag",
+            "import"
+          ]
+        },
+        "app": {
+          "type": "string",
+          "minLength": 1
+        },
+        "app_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "at": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "generator": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "tag": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "audio_sha256"
+          ]
+        },
+        {
+          "required": [
+            "file_sha256"
+          ]
+        }
+      ],
+      "properties": {
+        "audio_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "file_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "chromaprint": {
+          "type": "object",
+          "required": [
+            "version",
+            "fingerprint",
+            "duration"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "fingerprint": {
+              "type": "string",
+              "minLength": 1
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "isrc": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$"
+        },
+        "musicbrainz_recording_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "path_hints": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "audio": {
+      "type": "object",
+      "required": [
+        "timeline"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "container": {
+          "enum": [
+            "mp3",
+            "flac",
+            "wav",
+            "aiff",
+            "mp4",
+            "ogg",
+            "other"
+          ]
+        },
+        "sample_rate": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "channels": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "duration": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "timeline": {
+          "enum": [
+            "gapless-v1"
+          ]
+        }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "artists": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "remixers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "album": {
+          "type": "string"
+        },
+        "album_artist": {
+          "type": "string"
+        },
+        "genres": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "label": {
+          "type": "string"
+        },
+        "year": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9999
+        },
+        "release_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "track_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "disc_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "comment": {
+          "type": "string"
+        },
+        "rating": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "date_added": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "play_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bpm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "grid_marker": {
+      "type": "object",
+      "required": [
+        "time"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "beats_to_next"
+          ]
+        },
+        {
+          "required": [
+            "bpm"
+          ]
+        }
+      ],
+      "properties": {
+        "time": {
+          "$ref": "#/$defs/seconds"
+        },
+        "beats_to_next": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "bpm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "bar_beat": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "beats_per_bar": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "grid": {
+      "type": "object",
+      "required": [
+        "markers"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "markers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/grid_marker"
+          }
+        },
+        "beats_per_bar": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 4
+        },
+        "locked": {
+          "type": "boolean",
+          "default": false
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      }
+    },
+    "key": {
+      "type": "object",
+      "required": [
+        "value"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "enum": [
+            "N",
+            "G#:minor",
+            "Eb:minor",
+            "Bb:minor",
+            "F:minor",
+            "C:minor",
+            "G:minor",
+            "D:minor",
+            "A:minor",
+            "E:minor",
+            "B:minor",
+            "F#:minor",
+            "C#:minor",
+            "B:major",
+            "F#:major",
+            "Db:major",
+            "Ab:major",
+            "Eb:major",
+            "Bb:major",
+            "F:major",
+            "C:major",
+            "G:major",
+            "D:major",
+            "A:major",
+            "E:major"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      }
+    },
+    "energy": {
+      "type": "object",
+      "required": [
+        "value"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      }
+    },
+    "phrases": {
+      "type": "object",
+      "required": [
+        "segments"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "segments": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "time",
+              "label"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "time": {
+                "$ref": "#/$defs/seconds"
+              },
+              "label": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_-]*$"
+              }
+            }
+          }
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      }
+    },
+    "waveform": {
+      "type": "object",
+      "required": [
+        "bins",
+        "bands",
+        "encoding",
+        "data"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "bins": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "bands": {
+          "const": [
+            "low",
+            "mid",
+            "high"
+          ]
+        },
+        "encoding": {
+          "const": "base64-u8"
+        },
+        "data": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/]*={0,2}$"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      }
+    },
+    "analysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "grid": {
+          "$ref": "#/$defs/grid"
+        },
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "energy": {
+          "$ref": "#/$defs/energy"
+        },
+        "phrases": {
+          "$ref": "#/$defs/phrases"
+        },
+        "waveform": {
+          "$ref": "#/$defs/waveform"
+        }
+      }
+    },
+    "cue": {
+      "type": "object",
+      "required": [
+        "kind",
+        "time"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "cue"
+        },
+        "time": {
+          "$ref": "#/$defs/seconds"
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "role": {
+          "enum": [
+            "load",
+            "fade_in",
+            "fade_out"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "ext": {
+          "$ref": "#/$defs/ext"
+        }
+      }
+    },
+    "loop": {
+      "type": "object",
+      "required": [
+        "kind",
+        "time",
+        "end"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "loop"
+        },
+        "time": {
+          "$ref": "#/$defs/seconds"
+        },
+        "end": {
+          "$ref": "#/$defs/seconds"
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "ext": {
+          "$ref": "#/$defs/ext"
+        }
+      }
+    },
+    "track": {
+      "type": "object",
+      "required": [
+        "id",
+        "identity"
+      ],
+      "additionalProperties": false,
+      "if": {
+        "anyOf": [
+          {
+            "required": [
+              "analysis"
+            ]
+          },
+          {
+            "required": [
+              "cues"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "required": [
+          "audio"
+        ]
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "updated": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "identity": {
+          "$ref": "#/$defs/identity"
+        },
+        "audio": {
+          "$ref": "#/$defs/audio"
+        },
+        "metadata": {
+          "$ref": "#/$defs/metadata"
+        },
+        "analysis": {
+          "$ref": "#/$defs/analysis"
+        },
+        "cues": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/cue"
+              },
+              {
+                "$ref": "#/$defs/loop"
+              }
+            ]
+          }
+        },
+        "ext": {
+          "$ref": "#/$defs/ext"
+        }
+      }
+    },
+    "collection": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/folder"
+        },
+        {
+          "$ref": "#/$defs/playlist"
+        }
+      ]
+    },
+    "folder": {
+      "type": "object",
+      "required": [
+        "type",
+        "id",
+        "name",
+        "children"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "folder"
+        },
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/collection"
+          }
+        },
+        "ext": {
+          "$ref": "#/$defs/ext"
+        }
+      }
+    },
+    "playlist": {
+      "type": "object",
+      "required": [
+        "type",
+        "id",
+        "name",
+        "tracks"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "playlist"
+        },
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/uuid"
+          }
+        },
+        "ext": {
+          "$ref": "#/$defs/ext"
+        }
+      }
+    }
+  }
+}

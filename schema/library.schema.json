@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opentrackid.org/schema/1.0/library.schema.json",
+  "title": "opentrackid library document",
+  "description": "Library layout: any number of tracks plus the collection tree. Any file name ending in .otid.json.",
+  "$ref": "document.schema.json"
+}

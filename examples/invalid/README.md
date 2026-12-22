@@ -1,0 +1,20 @@
+# Invalid examples
+
+Every file here MUST fail `opentrackid validate`. Each is the `Drop.mp3.otid.json` example with one deliberate defect.
+
+| File | Why it is invalid |
+| --- | --- |
+| `grid-not-monotonic.otid.json` | grid marker times must strictly increase (semantic) |
+| `grid-last-marker-has-beats-to-next.otid.json` | the final grid marker must carry bpm, not beats_to_next (semantic) |
+| `cue-beyond-duration.otid.json` | a cue lies after audio.duration (semantic) |
+| `loop-end-before-start.otid.json` | loop end must be greater than time (semantic) |
+| `duplicate-hot-cue-slot.otid.json` | hot cue slots must be unique within a track (semantic) |
+| `waveform-length-mismatch.otid.json` | decoded waveform data must be bins x 3 bytes (semantic) |
+| `playlist-unknown-track.otid.json` | a playlist references a track id not in the document (semantic) |
+| `missing-identity.otid.json` | identity is required (schema) |
+| `bad-hash.otid.json` | audio_sha256 must be 64 lowercase hex characters (schema) |
+| `bad-color.otid.json` | colours are lowercase #rrggbb (schema) |
+| `unknown-core-field.otid.json` | unknown fields are rejected in core objects at their own version (schema) |
+| `unknown-major-version.otid.json` | readers must refuse an unknown major version (schema) |
+| `cues-without-timeline.otid.json` | positions need audio.timeline, so cues without audio are invalid (schema) |
+| `bad-extension-key.otid.json` | ext keys must be reverse-DNS names (schema) |

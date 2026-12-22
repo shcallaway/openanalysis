@@ -1,0 +1,12 @@
+{
+  "format": "opentrackid",
+  "version": "1.0",
+  "tracks": [
+    {
+      "id": "0193f6a2-7c1e-7b52-9a40-3d2f5e8c1a79",
+      "identity": {
+        "file_sha256": "03f009269d1e2374fcc7f9d5f39deac0c9dee9347cc68e4f1c1d639ef57a81a7"
+      }
+    }
+  ]
+}
