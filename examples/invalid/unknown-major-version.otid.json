@@ -1,0 +1,184 @@
+{
+  "format": "opentrackid",
+  "version": "2.0",
+  "generator": {
+    "name": "DJC",
+    "version": "1.8.0"
+  },
+  "tracks": [
+    {
+      "id": "0193f6a2-7c1e-7b52-9a40-3d2f5e8c1a77",
+      "updated": "2026-12-22T21:39:00Z",
+      "identity": {
+        "audio_sha256": "8a9989c445db2b04e9ded8e565833baf2e53f1c0c271cca0b61e29421cb60baa",
+        "file_sha256": "fd5dcfad862ff9c4849d4eefeb091c5742103be42a657613afcc818003ff0e8a",
+        "size_bytes": 9521266,
+        "chromaprint": {
+          "version": 1,
+          "fingerprint": "AQADtEmUaEkSRZEGAAAA",
+          "duration": 237
+        },
+        "isrc": "USRC17607839",
+        "path_hints": [
+          "Music/Hip-Hop/Example Artist - Example Title.mp3"
+        ]
+      },
+      "audio": {
+        "container": "mp3",
+        "sample_rate": 44100,
+        "channels": 2,
+        "duration": 237.74,
+        "timeline": "gapless-v1"
+      },
+      "metadata": {
+        "title": "Example Title",
+        "artists": [
+          "Example Artist"
+        ],
+        "album": "Example Album",
+        "genres": [
+          "Hip-Hop"
+        ],
+        "year": 2024,
+        "rating": 4,
+        "color": "#ff0017",
+        "tags": [
+          "Hip-Hop/Rap"
+        ],
+        "comment": "Opener",
+        "date_added": "2026-08-20T10:24:34Z",
+        "bpm": 128
+      },
+      "analysis": {
+        "grid": {
+          "markers": [
+            {
+              "time": 0.512,
+              "beats_to_next": 128,
+              "bar_beat": 1
+            },
+            {
+              "time": 60.512,
+              "bpm": 126.0,
+              "bar_beat": 1
+            }
+          ],
+          "beats_per_bar": 4,
+          "locked": true,
+          "source": {
+            "method": "user",
+            "app": "DJC",
+            "at": "2026-12-01T18:02:11Z"
+          }
+        },
+        "key": {
+          "value": "A:minor",
+          "source": {
+            "method": "analyzer",
+            "app": "DJC",
+            "app_version": "1.8.0"
+          }
+        },
+        "energy": {
+          "value": 0.72,
+          "source": {
+            "method": "analyzer",
+            "app": "DJC"
+          }
+        },
+        "phrases": {
+          "segments": [
+            {
+              "time": 0.512,
+              "label": "intro"
+            },
+            {
+              "time": 30.512,
+              "label": "build"
+            },
+            {
+              "time": 45.512,
+              "label": "drop"
+            },
+            {
+              "time": 121.464381,
+              "label": "breakdown"
+            },
+            {
+              "time": 197.654857,
+              "label": "outro"
+            }
+          ],
+          "source": {
+            "method": "analyzer",
+            "app": "DJC"
+          }
+        },
+        "waveform": {
+          "bins": 8,
+          "bands": [
+            "low",
+            "mid",
+            "high"
+          ],
+          "encoding": "base64-u8",
+          "data": "Mh4PSy0WZDwefUslllotr2k0yHg84YdD",
+          "source": {
+            "method": "analyzer",
+            "app": "DJC"
+          }
+        }
+      },
+      "cues": [
+        {
+          "kind": "cue",
+          "role": "load",
+          "time": 0.512
+        },
+        {
+          "kind": "cue",
+          "slot": 0,
+          "time": 30.512,
+          "name": "Build",
+          "color": "#ffa500"
+        },
+        {
+          "kind": "cue",
+          "slot": 1,
+          "time": 45.512,
+          "name": "Drop",
+          "color": "#ff0000"
+        },
+        {
+          "kind": "cue",
+          "time": 121.464381,
+          "name": "Breakdown"
+        },
+        {
+          "kind": "cue",
+          "time": 197.654857,
+          "name": "Outro"
+        },
+        {
+          "kind": "loop",
+          "slot": 2,
+          "time": 45.512,
+          "end": 49.262,
+          "name": "2-bar loop",
+          "color": "#00c853"
+        },
+        {
+          "kind": "loop",
+          "time": 121.464381,
+          "end": 125.214381,
+          "name": "Saved breakdown loop"
+        }
+      ],
+      "ext": {
+        "com.sherwoodcallaway.djc": {
+          "status": "keep"
+        }
+      }
+    }
+  ]
+}

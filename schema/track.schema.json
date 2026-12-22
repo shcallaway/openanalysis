@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opentrackid.org/schema/1.0/track.schema.json",
+  "title": "opentrackid sidecar document",
+  "description": "Sidecar layout: exactly one track and no collections. Stored as <audio file name>.otid.json.",
+  "allOf": [
+    {
+      "$ref": "document.schema.json"
+    },
+    {
+      "properties": {
+        "tracks": {
+          "minItems": 1,
+          "maxItems": 1
+        }
+      },
+      "not": {
+        "required": [
+          "collections"
+        ]
+      }
+    }
+  ]
+}
