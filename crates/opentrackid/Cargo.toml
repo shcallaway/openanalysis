@@ -1,0 +1,14 @@
+[package]
+name = "opentrackid"
+description = "Types and validator for opentrackid, an open format for DJ track analysis"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+jsonschema = { version = "0.67", default-features = false }
+base64 = "0.23"
