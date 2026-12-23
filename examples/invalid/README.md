@@ -18,3 +18,4 @@ Every file here MUST fail `openanalysis validate`. Each is the `Drop.mp3.oa.json
 | `unknown-major-version.oa.json` | readers must refuse an unknown major version (schema) |
 | `cues-without-timeline.oa.json` | positions need audio.timeline, so cues without audio are invalid (schema) |
 | `bad-extension-key.oa.json` | ext keys must be reverse-DNS names (schema) |
+| `bad-hash.oa.json.gz` | the `bad-hash` document, gzipped: readers decompress first (detected by magic bytes), then reject it (schema) |
