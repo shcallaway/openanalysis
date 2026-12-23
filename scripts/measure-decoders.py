@@ -182,7 +182,7 @@ def render(meas, vectors):
                     cells.append(f"found {len(m['clicks'])} clicks")
                     continue
                 d0 = diffs[0]
-                s = f"{d0:+.0f} smp ({d0 / rate * 1000:+.1f} ms)"
+                s = f"{round(d0):+d} smp ({round(d0) / rate * 1000:+.1f} ms)"
                 if max(diffs) - min(diffs) > 2:
                     s += f", spread {max(diffs) - min(diffs):.0f}"
                 if v["spec_length_samples"] is not None:
