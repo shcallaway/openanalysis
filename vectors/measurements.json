@@ -300,7 +300,8 @@
  },
  {
   "decoder": "coreaudio-afconvert",
-  "file": "click-44k.flac",
+  "file": "click-44k.aiff",
+  "sample_rate": 44100,
   "length_samples": 88200,
   "clicks": [
    2205.0,
@@ -308,12 +309,25 @@
    44100.0,
    66150.0
   ],
-  "macos": "26.2",
-  "sample_rate": 44100
+  "macos": "26.2"
+ },
+ {
+  "decoder": "coreaudio-afconvert",
+  "file": "click-44k.flac",
+  "sample_rate": 44100,
+  "length_samples": 88200,
+  "clicks": [
+   2205.0,
+   22050.0,
+   44100.0,
+   66150.0
+  ],
+  "macos": "26.2"
  },
  {
   "decoder": "coreaudio-afconvert",
   "file": "click-44k.wav",
+  "sample_rate": 44100,
   "length_samples": 88200,
   "clicks": [
    2205.0,
@@ -321,12 +335,12 @@
    44100.0,
    66150.0
   ],
-  "macos": "26.2",
-  "sample_rate": 44100
+  "macos": "26.2"
  },
  {
   "decoder": "coreaudio-afconvert",
   "file": "click-48k.opus",
+  "sample_rate": 48000,
   "length_samples": 96000,
   "clicks": [
    2400.0,
@@ -334,12 +348,12 @@
    48000.0,
    72000.0
   ],
-  "macos": "26.2",
-  "sample_rate": 48000
+  "macos": "26.2"
  },
  {
   "decoder": "coreaudio-afconvert",
   "file": "click-aac-apple.m4a",
+  "sample_rate": 44100,
   "length_samples": 88200,
   "clicks": [
    2204.7,
@@ -347,12 +361,25 @@
    44099.9,
    66149.7
   ],
-  "macos": "26.2",
-  "sample_rate": 44100
+  "macos": "26.2"
+ },
+ {
+  "decoder": "coreaudio-afconvert",
+  "file": "click-aac-editlist-itunsmpb.m4a",
+  "sample_rate": 44100,
+  "length_samples": 88200,
+  "clicks": [
+   2205.0,
+   22050.0,
+   44100.0,
+   66150.0
+  ],
+  "macos": "26.2"
  },
  {
   "decoder": "coreaudio-afconvert",
   "file": "click-aac-editlist.m4a",
+  "sample_rate": 44100,
   "length_samples": 88200,
   "clicks": [
    2205.0,
@@ -360,12 +387,12 @@
    44100.0,
    66150.0
   ],
-  "macos": "26.2",
-  "sample_rate": 44100
+  "macos": "26.2"
  },
  {
   "decoder": "coreaudio-afconvert",
   "file": "click-aac-itunsmpb.m4a",
+  "sample_rate": 44100,
   "length_samples": 88200,
   "clicks": [
    2205.0,
@@ -373,12 +400,12 @@
    44100.0,
    66150.0
   ],
-  "macos": "26.2",
-  "sample_rate": 44100
+  "macos": "26.2"
  },
  {
   "decoder": "coreaudio-afconvert",
   "file": "click-lame-header.mp3",
+  "sample_rate": 44100,
   "length_samples": 88200,
   "clicks": [
    2205.0,
@@ -386,12 +413,12 @@
    44100.0,
    66150.0
   ],
-  "macos": "26.2",
-  "sample_rate": 44100
+  "macos": "26.2"
  },
  {
   "decoder": "coreaudio-afconvert",
   "file": "click-no-header.mp3",
+  "sample_rate": 44100,
   "length_samples": 89856,
   "clicks": [
    2781.0,
@@ -399,12 +426,60 @@
    44676.0,
    66726.0
   ],
-  "macos": "26.2",
-  "sample_rate": 44100
+  "macos": "26.2"
+ },
+ {
+  "decoder": "coreaudio-afconvert",
+  "file": "click-tempo-change.flac",
+  "sample_rate": 44100,
+  "length_samples": 264600,
+  "clicks": [
+   11025.0,
+   33075.0,
+   55125.0,
+   77175.0,
+   99225.0,
+   121275.0,
+   143325.0,
+   160965.0,
+   178605.0,
+   196245.0,
+   213885.0,
+   231525.0,
+   249165.0
+  ],
+  "macos": "26.2"
+ },
+ {
+  "decoder": "coreaudio-afconvert",
+  "file": "click-xing-no-lame.mp3",
+  "sample_rate": 44100,
+  "length_samples": 89856,
+  "clicks": [
+   2781.0,
+   22626.0,
+   44676.0,
+   66726.0
+  ],
+  "macos": "26.2"
+ },
+ {
+  "decoder": "coreaudio-avfoundation",
+  "file": "click-44k.aiff",
+  "sample_rate": 44100,
+  "length_samples": 88200,
+  "clicks": [
+   2205.0,
+   22050.0,
+   44100.0,
+   66150.0
+  ],
+  "macos": "26.2"
  },
  {
   "decoder": "coreaudio-avfoundation",
   "file": "click-44k.flac",
+  "sample_rate": 44100,
   "length_samples": 88200,
   "clicks": [
    2205.0,
@@ -412,12 +487,12 @@
    44100.0,
    66150.0
   ],
-  "macos": "26.2",
-  "sample_rate": 44100
+  "macos": "26.2"
  },
  {
   "decoder": "coreaudio-avfoundation",
   "file": "click-44k.wav",
+  "sample_rate": 44100,
   "length_samples": 88200,
   "clicks": [
    2205.0,
@@ -425,12 +500,12 @@
    44100.0,
    66150.0
   ],
-  "macos": "26.2",
-  "sample_rate": 44100
+  "macos": "26.2"
  },
  {
   "decoder": "coreaudio-avfoundation",
   "file": "click-48k.opus",
+  "sample_rate": 48000,
   "length_samples": 96000,
   "clicks": [
    2400.0,
@@ -438,12 +513,12 @@
    48000.0,
    72000.0
   ],
-  "macos": "26.2",
-  "sample_rate": 48000
+  "macos": "26.2"
  },
  {
   "decoder": "coreaudio-avfoundation",
   "file": "click-aac-apple.m4a",
+  "sample_rate": 44100,
   "length_samples": 88200,
   "clicks": [
    2204.7,
@@ -451,12 +526,25 @@
    44099.9,
    66149.7
   ],
-  "macos": "26.2",
-  "sample_rate": 44100
+  "macos": "26.2"
+ },
+ {
+  "decoder": "coreaudio-avfoundation",
+  "file": "click-aac-editlist-itunsmpb.m4a",
+  "sample_rate": 44100,
+  "length_samples": 88200,
+  "clicks": [
+   2205.0,
+   22050.0,
+   44100.0,
+   66150.0
+  ],
+  "macos": "26.2"
  },
  {
   "decoder": "coreaudio-avfoundation",
   "file": "click-aac-editlist.m4a",
+  "sample_rate": 44100,
   "length_samples": 88200,
   "clicks": [
    2205.0,
@@ -464,12 +552,12 @@
    44100.0,
    66150.0
   ],
-  "macos": "26.2",
-  "sample_rate": 44100
+  "macos": "26.2"
  },
  {
   "decoder": "coreaudio-avfoundation",
   "file": "click-aac-itunsmpb.m4a",
+  "sample_rate": 44100,
   "length_samples": 88200,
   "clicks": [
    2205.0,
@@ -477,12 +565,12 @@
    44100.0,
    66150.0
   ],
-  "macos": "26.2",
-  "sample_rate": 44100
+  "macos": "26.2"
  },
  {
   "decoder": "coreaudio-avfoundation",
   "file": "click-lame-header.mp3",
+  "sample_rate": 44100,
   "length_samples": 88200,
   "clicks": [
    2205.0,
@@ -490,12 +578,12 @@
    44100.0,
    66150.0
   ],
-  "macos": "26.2",
-  "sample_rate": 44100
+  "macos": "26.2"
  },
  {
   "decoder": "coreaudio-avfoundation",
   "file": "click-no-header.mp3",
+  "sample_rate": 44100,
   "length_samples": 89856,
   "clicks": [
    2781.0,
@@ -503,7 +591,41 @@
    44676.0,
    66726.0
   ],
-  "macos": "26.2",
-  "sample_rate": 44100
+  "macos": "26.2"
+ },
+ {
+  "decoder": "coreaudio-avfoundation",
+  "file": "click-tempo-change.flac",
+  "sample_rate": 44100,
+  "length_samples": 264600,
+  "clicks": [
+   11025.0,
+   33075.0,
+   55125.0,
+   77175.0,
+   99225.0,
+   121275.0,
+   143325.0,
+   160965.0,
+   178605.0,
+   196245.0,
+   213885.0,
+   231525.0,
+   249165.0
+  ],
+  "macos": "26.2"
+ },
+ {
+  "decoder": "coreaudio-avfoundation",
+  "file": "click-xing-no-lame.mp3",
+  "sample_rate": 44100,
+  "length_samples": 89856,
+  "clicks": [
+   2781.0,
+   22626.0,
+   44676.0,
+   66726.0
+  ],
+  "macos": "26.2"
  }
 ]
