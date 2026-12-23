@@ -26,7 +26,7 @@ For the headerless MP3 (and the Xing frame without the extension) the spec remov
 ## Tools
 
 - `scripts/measure-decoders.py symphonia ffmpeg` and `OA_MAC_SSH='ssh ... user@mac' scripts/measure-decoders.py coreaudio` measure each decoder, merge into `measurements.json` and regenerate `RESULTS.md` (the table). CoreAudio is measured with `afconvert` and with `AVAudioFile`, in a temp directory on the Mac that is deleted afterwards.
-- `cargo run -p openanalysis-vectors -- check vectors` (CI) decodes every vector with symphonia 0.5.5, gapless on, the way DJC decodes, and compares with `expected.json`. Known symphonia deviations are recorded in `symphonia-known.json`; CI fails if a number changes in either direction, so an upgrade or a fix updates the record on purpose. It ends with a count line, for example `vectors: 16 files, 6 match the spec, 9 recorded symphonia deviations, 1 unsupported by symphonia, 0 failed`. The `GRID` line reports the tempo-change sidecar expanded onto its clicks.
+- `cargo run -p openanalysis-vectors -- check vectors` (CI) decodes every vector with symphonia 0.5.5, gapless on, the way Hypnosis decodes, and compares with `expected.json`. Known symphonia deviations are recorded in `symphonia-known.json`; CI fails if a number changes in either direction, so an upgrade or a fix updates the record on purpose. It ends with a count line, for example `vectors: 16 files, 6 match the spec, 9 recorded symphonia deviations, 1 unsupported by symphonia, 0 failed`. The `GRID` line reports the tempo-change sidecar expanded onto its clicks.
 - `generate.py` rebuilds the files (needs ffmpeg, lame, flac, opusenc).
 
 ## Results (measured Dec 22-23 2026)
@@ -59,9 +59,9 @@ The spec text (section 4) now carries these rules; CoreAudio is the reference de
 - **MP4:** priming read from the file; edit list wins over `iTunSMPB`; neither → nothing removed. `duration` from the signalled length, never the decoded length.
 - **Opus:** pre-skip, confirmed by ffmpeg and CoreAudio; symphonia 0.5 cannot decode Opus.
 
-## Boundary-offset table for DJC
+## Boundary-offset table for Hypnosis
 
-DJC's clock is symphonia 0.5.5, gapless on. At the document boundary: `spec_time = djc_time - offset / sample_rate`, and the reverse when reading; clamp at 0.
+Hypnosis's clock is symphonia 0.5.5, gapless on. At the document boundary: `spec_time = hypnosis_time - offset / sample_rate`, and the reverse when reading; clamp at 0.
 
 | File class | offset (samples, at the file's sample rate) |
 | --- | --- |
@@ -73,6 +73,6 @@ DJC's clock is symphonia 0.5.5, gapless on. At the document boundary: `spec_time
 | M4A with an edit list | the edit list's first `media_time` |
 | M4A without an edit list, with `iTunSMPB` | the priming field of `iTunSMPB` (2nd value, hex) |
 | M4A with neither | 0 |
-| Opus | not decodable in DJC |
+| Opus | not decodable in Hypnosis |
 
 The AAC and iTunes-MP3 offsets depend on the file, so the adapter parses the edit list, `iTunSMPB` and the LAME extension itself; symphonia 0.5.5 exposes none of them.
