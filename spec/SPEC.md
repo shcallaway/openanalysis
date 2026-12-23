@@ -25,7 +25,7 @@ The JSON Schemas in `schema/` are the machine-readable definition of the structu
    - **Sidecar:** exactly one track and no `collections`, stored next to the audio file as `<audio file name>.oa.json` (for example `Drop.mp3.oa.json`). Schema: `schema/track.schema.json`.
    - **Library:** any number of tracks and an optional collection tree, in any file whose name ends in `.oa.json`. Writers MAY gzip it (`.oa.json.gz`). Schema: `schema/library.schema.json`.
 4. Every layout validates against `schema/document.schema.json`.
-5. **Combining documents.** Readers key tracks by `id`. When two documents carry the same `id`, the track with the later `updated` timestamp wins as a whole. A track without `updated` loses against one that has it. A **stub track** (only `id`, `identity` and optionally `ext`) and a **wanted track** (section 3.2: no `audio`) never replace a track that has `audio` and the same `id`, whatever their timestamps. This is a file-level default for readers with no better information; an app that keeps its own finer-grained history (for example per-field sync) MAY merge more finely.
+5. **Combining documents.** Readers key tracks by `id`. When two documents carry the same `id`, the track with the later `updated` timestamp wins as a whole. A track without `updated` loses against one that has it. A **stub track** (only `id`, `identity` and optionally `ext`) never replaces a fuller track with the same `id`, whatever its timestamps. This is a file-level default for readers with no better information; an app that keeps its own finer-grained history (for example per-field sync) MAY merge more finely.
 6. **Library file over sidecars.** A library file MAY list a track as a stub so that its collections can reference it while the track's data lives in its sidecar. Readers combine the two by `id` (rule 5).
 7. **Formatting.** Writers SHOULD pretty-print with a 2-space indent and the key order used in the examples so that diffs stay small. To hash a document, hash its RFC 8785 canonical form, never the raw bytes.
 8. **Size.** About 2 KB per track without a waveform and about 6 KB with one.
@@ -54,7 +54,7 @@ Two library entries can hold the same audio (a duplicate file, or the same file 
 
 ### 3.2 `identity`
 
-At least one of `audio_sha256` and `file_sha256` MUST be present, except in a **wanted track**: a track that has no `audio`, `analysis` and `cues` is a track the library lists but has no file for yet (a wishlist entry). Its `identity` MAY be empty (`{}`), and it carries what is known in `metadata` and `ext`. When the file arrives, the writer gives the track `audio`, the hashes and a sidecar, keeping the same `id` and the same collection entries, so nothing is duplicated; readers apply rule 5 of section 1. Other fields: `size_bytes` (of the file when the document was written), `chromaprint`, `isrc`, `musicbrainz_recording_id`, and `path_hints[]` (hints only).
+At least one of `audio_sha256` and `file_sha256` MUST be present. Other fields: `size_bytes` (of the file when the document was written), `chromaprint`, `isrc`, `musicbrainz_recording_id`, and `path_hints[]` (hints only).
 
 `chromaprint` is `{version, fingerprint, duration}` as `fpcalc` prints it and AcoustID accepts it: `fingerprint` is the compressed, URL-safe base64 string (not the raw integer array), `version` the Chromaprint algorithm number and `duration` whole seconds.
 
