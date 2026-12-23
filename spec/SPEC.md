@@ -1,4 +1,4 @@
-# openanalysis specification 1.0.0
+# OpenAnalysis specification 1.0.0
 
 > An open format for DJ track analysis: beat grids, cues, key and more.
 
@@ -10,7 +10,7 @@ The JSON Schemas in `schema/` are the machine-readable definition of the structu
 
 ## 1. Document and container
 
-1. An openanalysis document is a JSON text (RFC 8259) restricted by I-JSON (RFC 7493): UTF-8, no duplicate object keys, numbers within IEEE 754 double precision.
+1. An OpenAnalysis document is a JSON text (RFC 8259) restricted by I-JSON (RFC 7493): UTF-8, no duplicate object keys, numbers within IEEE 754 double precision.
 2. A document is an object with:
    - `format` (REQUIRED): the string `"openanalysis"`.
    - `version` (REQUIRED): `"MAJOR.MINOR"` of this specification, for example `"1.0"`. See `VERSIONING.md`.
@@ -190,7 +190,7 @@ Every referenced track id MUST exist in the same document, and collection ids MU
 
 **`source`** appears on every analysis block and optionally on cues: `{method, app, app_version, at}`. `method` is `"user"`, `"analyzer"`, `"tag"` (read from file tags) or `"import"` (copied from an app that did not say where it came from). A reader that re-analyses MUST NOT replace a `user` block or a `locked` grid without an explicit user action.
 
-- Provenance travels with the values. Reading an openanalysis document is not an import in this sense: a block keeps its `source` through any number of tools. A tool that writes a block back unchanged MUST write its `source` unchanged (including its absence), and a tool that changes a block's values sets its own `source`.
+- Provenance travels with the values. Reading an OpenAnalysis document is not an import in this sense: a block keeps its `source` through any number of tools. A tool that writes a block back unchanged MUST write its `source` unchanged (including its absence), and a tool that changes a block's values sets its own `source`.
 - A reader that stores a block where its own model cannot record the origin (for example an analyzer grid held in a user-override slot) MUST still write the original `source` back, for example by keeping the document it read.
 
 **`ext`** is allowed on the document, tracks, cues, loops and collections. Keys are reverse-DNS names of a domain the extension's owner controls (for example `com.example.myapp`); values are any JSON.

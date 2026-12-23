@@ -1,6 +1,6 @@
-# openanalysis
+# OpenAnalysis
 
-openanalysis is an open JSON format for DJ track analysis (beat grids, cues, loops, key, phrases and crates), with a JSON Schema, a conformance corpus and a Rust validator.
+OpenAnalysis is an open JSON format for DJ track analysis (beat grids, cues, loops, key, phrases and crates), with a JSON Schema, a conformance corpus and a Rust validator.
 
 [![CI](https://github.com/shcallaway/openanalysis/actions/workflows/ci.yml/badge.svg)](https://github.com/shcallaway/openanalysis/actions/workflows/ci.yml)
 [![License: Apache-2.0 and CC BY 4.0](https://img.shields.io/badge/license-Apache--2.0%20%2B%20CC%20BY%204.0-blue)](LICENSE)
@@ -20,7 +20,7 @@ FAIL examples/invalid/bad-color.oa.json
 git clone https://github.com/shcallaway/openanalysis.git && cd openanalysis && cargo run -q -p openanalysis-cli -- validate examples/*.oa.json
 ```
 
-A DJ's most valuable work is the prep layered on audio files: beat grids (with tempo changes), hot and memory cues, loops, keys, phrases and crates. Every app keeps it in its own closed format. openanalysis is a small, documented format for that data. Not affiliated with OALabs' "OpenAnalysis" malware-research project. The canonical domain is `openanalysis.dev`; the schema `$id`s use it.
+A DJ's most valuable work is the prep layered on audio files: beat grids (with tempo changes), hot and memory cues, loops, keys, phrases and crates. Every app keeps it in its own closed format. OpenAnalysis is a small, documented format for that data. Not affiliated with OALabs' "OpenAnalysis" malware-research project. The canonical domain is `openanalysis.dev`; the schema `$id`s use it.
 
 ## Install
 
