@@ -345,7 +345,8 @@ def render(meas: list[Measurement], vectors: list[Vector]) -> str:
         + (f"; CoreAudio on macOS {', '.join(macs)}" if macs else "")
         + ".",
     ]
-    return "\n".join(lines) + "\n" + REKORDBOX_SECTION + TRAKTOR_SECTION + VIRTUALDJ_SECTION
+    sections = REKORDBOX_SECTION + TRAKTOR_SECTION + VIRTUALDJ_SECTION
+    return "\n".join(lines) + "\n" + sections
 
 
 def main() -> None:

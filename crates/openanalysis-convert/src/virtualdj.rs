@@ -1318,8 +1318,8 @@ fn write_all(doc: &Document, output: &Path, ctx: &mut Ctx) -> Result<WriteOutcom
         write_lists(cs, &lists, &songs)?;
     }
     Ok(WriteOutcome {
-            written,
-            skipped,
-            approximated: Vec::new(),
-        })
+        written,
+        skipped,
+        approximated: Vec::new(),
+    })
 }

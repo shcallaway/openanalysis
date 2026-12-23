@@ -68,7 +68,6 @@ pub fn rfc3339(secs: i64) -> String {
     )
 }
 
-
 /// RFC 3339 UTC (`2026-12-23T01:02:03Z`) back to Unix seconds.
 pub fn unix_of(s: &str) -> Option<i64> {
     let b = s.as_bytes();
