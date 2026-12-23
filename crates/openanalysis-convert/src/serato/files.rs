@@ -49,8 +49,14 @@ fn read_opts() -> ParseOptions {
         .implicit_conversions(false)
 }
 
-fn err(path: &Path, e: impl std::fmt::Display) -> String {
-    format!("{}: {e}", path.display())
+fn err(path: &Path, e: impl std::error::Error) -> String {
+    let mut msg = format!("{}: {e}", path.display());
+    let mut cause = e.source();
+    while let Some(c) = cause {
+        msg.push_str(&format!(": {c}"));
+        cause = c.source();
+    }
+    msg
 }
 
 fn open(path: &Path) -> Result<File, String> {
@@ -194,9 +200,12 @@ fn id3_fingerprint(tag: &Id3v2Tag) -> Vec<Item> {
         .collect()
 }
 
-fn id3_write_options(tag: &Id3v2Tag) -> WriteOptions {
+/// `keep_version`: write an ID3v2.3 tag as ID3v2.3 (lofty then re-expresses 2.4-only frames
+/// such as TDRC the 2.3 way). Without it the tag is written as ID3v2.4, which keeps every
+/// frame as it is.
+fn id3_write_options(tag: &Id3v2Tag, keep_version: bool) -> WriteOptions {
     let mut w = WriteOptions::default();
-    if tag.original_version() == Id3v2Version::V3 {
+    if keep_version && tag.original_version() == Id3v2Version::V3 {
         w = w.use_id3v23(true);
     }
     w
@@ -359,14 +368,19 @@ pub fn read_items(path: &Path, container: &str) -> Result<Items, String> {
 }
 
 /// Replaces the managed items in the file at `path` (a copy) and saves it in place.
-pub fn write_items(path: &Path, container: &str, it: &Items) -> Result<(), String> {
+pub fn write_items(
+    path: &Path,
+    container: &str,
+    it: &Items,
+    keep_version: bool,
+) -> Result<(), String> {
     let mut f = open(path)?;
     match container {
         "mp3" => {
             let mut m = MpegFile::read_from(&mut f, read_opts()).map_err(|e| err(path, e))?;
             let mut tag = m.id3v2().cloned().unwrap_or_default();
             id3_apply(&mut tag, it);
-            let w = id3_write_options(&tag);
+            let w = id3_write_options(&tag, keep_version);
             m.set_id3v2(tag);
             drop(f);
             m.save_to_path(path, w).map_err(|e| err(path, e))
@@ -375,7 +389,7 @@ pub fn write_items(path: &Path, container: &str, it: &Items) -> Result<(), Strin
             let mut a = AiffFile::read_from(&mut f, read_opts()).map_err(|e| err(path, e))?;
             let mut tag = a.id3v2().cloned().unwrap_or_default();
             id3_apply(&mut tag, it);
-            let w = id3_write_options(&tag);
+            let w = id3_write_options(&tag, keep_version);
             a.set_id3v2(tag);
             drop(f);
             a.save_to_path(path, w).map_err(|e| err(path, e))

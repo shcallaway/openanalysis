@@ -30,6 +30,7 @@ use serde_json::{Map, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub const EXT_KEY: &str = "dev.openanalysis.serato";
 
@@ -808,7 +809,32 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
 
 /// Copies one file, adds the Serato items to the copy, checks the copy and renames it into
 /// place. Any failure removes the temp file and returns why.
+///
+/// An ID3v2.3 tag is first written as 2.3. If lofty cannot keep every other frame as it was
+/// that way (a 2.4-only frame such as TDRC), the copy is made again with a 2.4 tag, which
+/// keeps them all; the number of those is in `UPGRADED`.
 fn copy_one(src: &FileInfo, dest: &Path, items: &Items) -> Result<(), String> {
+    match copy_attempt(src, dest, items, true) {
+        Err(e) if e.starts_with(TAGS_CHANGED) && matches!(src.container, "mp3" | "aiff") => {
+            let r = copy_attempt(src, dest, items, false);
+            if r.is_ok() {
+                UPGRADED.fetch_add(1, Ordering::Relaxed);
+            }
+            r
+        }
+        r => r,
+    }
+}
+
+const TAGS_CHANGED: &str = "a tag item other than Serato's changed";
+static UPGRADED: AtomicUsize = AtomicUsize::new(0);
+
+fn copy_attempt(
+    src: &FileInfo,
+    dest: &Path,
+    items: &Items,
+    keep_version: bool,
+) -> Result<(), String> {
     let tmp = dest.with_file_name(format!(
         "{}{PARTIAL}",
         dest.file_name().unwrap_or_default().to_string_lossy()
@@ -818,7 +844,7 @@ fn copy_one(src: &FileInfo, dest: &Path, items: &Items) -> Result<(), String> {
             fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
         fs::copy(&src.path, &tmp).map_err(|e| format!("copy to {}: {e}", tmp.display()))?;
-        files::write_items(&tmp, src.container, items)?;
+        files::write_items(&tmp, src.container, items, keep_version)?;
         // (a) the copy is the same audio.
         let want = src
             .audio_sha256
@@ -835,7 +861,7 @@ fn copy_one(src: &FileInfo, dest: &Path, items: &Items) -> Result<(), String> {
         );
         if fa != fb {
             return Err(format!(
-                "a tag item other than Serato's changed ({})",
+                "{TAGS_CHANGED} ({})",
                 files::describe_diff(&fa, &fb)
             ));
         }
@@ -1026,6 +1052,12 @@ fn write_library(doc: &Document, output: &Path, ctx: &mut Ctx) -> Result<WriteOu
     }
     write_atomic(&sdir.join("database V2"), &db::write_database(&rows))?;
 
+    let up = UPGRADED.swap(0, Ordering::Relaxed);
+    if up > 0 {
+        eprintln!(
+            "serato: {up} MP3/AIFF copies got an ID3v2.4 tag (the original is ID3v2.3 with 2.4-only frames that 2.3 cannot hold unchanged)"
+        );
+    }
     if !failures.is_empty() {
         let mut msg = format!(
             "{} of {} files failed the copy check and were not written (the other {} were):\n",
