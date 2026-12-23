@@ -829,9 +829,15 @@ fn copy_one(src: &FileInfo, dest: &Path, items: &Items) -> Result<(), String> {
             return Err(format!("audio_sha256 of the copy differs: {got} vs {want}"));
         }
         // (b) every tag item that is not one of the managed Serato items is unchanged.
-        if files::fingerprint(&src.path, src.container)? != files::fingerprint(&tmp, src.container)?
-        {
-            return Err("a tag item other than Serato's changed".into());
+        let (fa, fb) = (
+            files::fingerprint(&src.path, src.container)?,
+            files::fingerprint(&tmp, src.container)?,
+        );
+        if fa != fb {
+            return Err(format!(
+                "a tag item other than Serato's changed ({})",
+                files::describe_diff(&fa, &fb)
+            ));
         }
         // (c) reading the Serato items back gives what was meant to be written.
         let back = files::read_items(&tmp, src.container)?;
