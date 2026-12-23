@@ -95,7 +95,8 @@ openanalysis convert rekordbox.xml --from rekordbox-xml --to serato -o /Volumes/
 
 - **Reading** takes the `_Serato_` folder (or the folder holding it) and never writes.
 - **Writing never edits your audio files.** `-o` must be a new or empty folder or drive root. The tool copies each audio file there, adds Serato's data to the copy, and checks the copy before it counts: same `audio_sha256` as the original, every non-Serato tag item unchanged, the Serato data reads back as written. A copy that fails is deleted, listed, and the run exits 1. Crates and `database V2` are written last. Redo a run by erasing the output; there is no merge and no overwrite. The drive needs room for a second copy of the audio.
-- MP3, AIFF, FLAC and M4A are written. WAV and Ogg tracks are skipped and listed.
+- MP3, AIFF, FLAC and M4A are written. WAV and Ogg tracks are skipped and listed. A file whose tags the tool cannot read and write back unchanged (for example a damaged ID3 frame) fails the check and is listed, never repaired. An ID3v2.3 tag that holds 2.4-only frames such as TDRC is written back as ID3v2.4 so no frame changes; the run says how many.
+- Grid positions and tempos are stored by Serato as 32-bit floats, so they come back rounded at the sixth digit; the loss report shows it.
 - Serato has no memory cues, no bar positions and no phrases; a cue without a pad takes a free one (8 pads), more than 8 are dropped, and these show in the loss report. Crate order is not kept (Serato sorts them).
 
 ## How it works
