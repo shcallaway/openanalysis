@@ -57,6 +57,8 @@ scripts/smoke.sh        # valid examples must pass, invalid ones must fail
 
 `openanalysis validate <file...>` exits 0 when every file is valid and 1 otherwise. It checks the JSON Schema, the rules the schema cannot express (marker order, cues and phrases within the duration, unique cue slots, waveform length, crate references) and that reading then writing the document keeps every value, `ext` blocks included.
 
+`openanalysis hash <audio...>` prints `<audio_sha256>  <path>` for MP3, FLAC, WAV, AIFF and MP4/M4A: the SHA-256 of the audio payload only (spec section 3.2), unchanged by tag edits. The library function is `openanalysis::hash::audio_sha256(path)`. For MP4 it hashes the first audio track's samples, so non-audio data in `mdat` is ignored.
+
 Use the library from Rust:
 
 ```rust

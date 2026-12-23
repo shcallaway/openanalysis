@@ -10,7 +10,7 @@ status=0
 echo "== valid examples (must pass) =="
 valid_total=0
 valid_ok=0
-for f in examples/*.oa.json; do
+for f in examples/*.oa.json examples/*.oa.json.gz; do
   valid_total=$((valid_total + 1))
   if "$bin" validate "$f"; then
     valid_ok=$((valid_ok + 1))
@@ -24,7 +24,7 @@ echo
 echo "== invalid examples (must fail) =="
 invalid_total=0
 invalid_rejected=0
-for f in examples/invalid/*.oa.json; do
+for f in examples/invalid/*.oa.json examples/invalid/*.oa.json.gz; do
   invalid_total=$((invalid_total + 1))
   if out=$("$bin" validate "$f"); then
     echo "UNEXPECTED PASS $f" >&2
