@@ -2,7 +2,7 @@
   "format": "openanalysis",
   "version": "1.0",
   "generator": {
-    "name": "DJC",
+    "name": "Hypnosis",
     "version": "1.8.0"
   },
   "tracks": [
@@ -63,14 +63,14 @@
           "locked": false,
           "source": {
             "method": "analyzer",
-            "app": "DJC"
+            "app": "Hypnosis"
           }
         },
         "key": {
           "value": "N",
           "source": {
             "method": "user",
-            "app": "DJC"
+            "app": "Hypnosis"
           }
         }
       },

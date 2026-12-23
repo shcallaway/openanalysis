@@ -2,7 +2,7 @@
   "format": "openanalysis",
   "version": "1.0",
   "generator": {
-    "name": "DJC",
+    "name": "Hypnosis",
     "version": "0.2.18"
   },
   "tracks": [
@@ -37,7 +37,7 @@
           "bpm": 124.0,
           "source": {
             "method": "user",
-            "app": "DJC"
+            "app": "Hypnosis"
           }
         },
         "key": {
