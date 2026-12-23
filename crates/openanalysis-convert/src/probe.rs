@@ -36,6 +36,10 @@ pub struct FileInfo {
     pub file_sha256: Option<String>,
     pub size_bytes: u64,
     pub case: HeaderCase,
+    /// MP3 only: the first frame is a Xing, Info or VBRI header, not audio.
+    pub mp3_header_frame: bool,
+    /// MP3 only: the sample rate in the first frame header.
+    pub sample_rate: Option<u32>,
 }
 
 /// Per-run state: where to look for audio and what has been read already, so the
@@ -98,6 +102,11 @@ fn probe(path: &Path) -> Result<FileInfo, String> {
     let n = read_up_to(&mut f, &mut head).map_err(e)?;
     let head = &head[..n];
     let container = sniff(head);
+    let (mp3_header_frame, sample_rate) = if container == "mp3" {
+        mp3_frame_facts(&mut f).map_err(e)?
+    } else {
+        (false, None)
+    };
     let case = match container {
         "mp3" => mp3_case(&mut f).map_err(e)?,
         "mp4" => mp4_case(&mut f, size_bytes).map_err(e)?,
@@ -120,6 +129,8 @@ fn probe(path: &Path) -> Result<FileInfo, String> {
         file_sha256: file,
         size_bytes,
         case,
+        mp3_header_frame,
+        sample_rate,
     })
 }
 
@@ -186,8 +197,8 @@ fn crc16_arc(data: &[u8]) -> u16 {
     crc
 }
 
-/// MP3: is there a Xing/Info frame with a LAME extension the spec trusts (section 4)?
-fn mp3_case(f: &mut File) -> io::Result<HeaderCase> {
+/// The bytes from the first MPEG audio frame header on (after any ID3v2 tags).
+fn first_frame(f: &mut File) -> io::Result<Option<Vec<u8>>> {
     let mut pos = 0u64;
     loop {
         f.seek(SeekFrom::Start(pos))?;
@@ -202,12 +213,46 @@ fn mp3_case(f: &mut File) -> io::Result<HeaderCase> {
     f.seek(SeekFrom::Start(pos))?;
     let mut buf = vec![0u8; 8192];
     let n = read_up_to(f, &mut buf)?;
-    let buf = &buf[..n];
-    let Some(s) = (0..buf.len().saturating_sub(4)).find(|&i| is_frame_header(&buf[i..i + 4]))
-    else {
+    buf.truncate(n);
+    let s = (0..buf.len().saturating_sub(4)).find(|&i| is_frame_header(&buf[i..i + 4]));
+    Ok(s.map(|s| buf[s..].to_vec()))
+}
+
+/// MP3: does the first frame hold a Xing/Info/VBRI header (which some players treat as
+/// silence), and what is the sample rate in the frame header?
+fn mp3_frame_facts(f: &mut File) -> io::Result<(bool, Option<u32>)> {
+    let Some(frame) = first_frame(f)? else {
+        return Ok((false, None));
+    };
+    let version = (frame[1] >> 3) & 3;
+    let base = [44100u32, 48000, 32000]
+        .get(((frame[2] >> 2) & 3) as usize)
+        .copied();
+    let rate = base.map(|r| match version {
+        3 => r,
+        2 => r / 2,
+        _ => r / 4,
+    });
+    let mono = (frame[3] >> 6) & 3 == 3;
+    let crc = if frame[1] & 1 == 0 { 2 } else { 0 };
+    let side = match (version == 3, mono) {
+        (true, true) => 17,
+        (true, false) => 32,
+        (false, true) => 9,
+        (false, false) => 17,
+    };
+    let x = 4 + crc + side;
+    let xing = frame.len() >= x + 4 && matches!(&frame[x..x + 4], b"Xing" | b"Info");
+    let vbri = frame.len() >= 4 + crc + 32 + 4 && &frame[4 + crc + 32..4 + crc + 36] == b"VBRI";
+    Ok((xing || vbri, rate))
+}
+
+/// MP3: is there a Xing/Info frame with a LAME extension the spec trusts (section 4)?
+fn mp3_case(f: &mut File) -> io::Result<HeaderCase> {
+    let Some(frame) = first_frame(f)? else {
         return Ok(HeaderCase::Mp3Untrusted);
     };
-    let frame = &buf[s..];
+    let frame = &frame[..];
     let mpeg1 = (frame[1] >> 3) & 3 == 3;
     let mono = (frame[3] >> 6) & 3 == 3;
     let crc = if frame[1] & 1 == 0 { 2 } else { 0 };

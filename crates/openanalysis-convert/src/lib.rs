@@ -9,6 +9,7 @@ pub mod probe;
 pub mod rekordbox;
 pub mod report;
 mod run;
+pub mod traktor;
 
 pub use probe::{Ctx, FileInfo, HeaderCase};
 pub use run::{run, Options};
@@ -17,7 +18,7 @@ use openanalysis::Document;
 use std::path::Path;
 
 /// Adapter names accepted by `--from` and `--to`.
-pub const ADAPTERS: &[&str] = &["rekordbox-xml"];
+pub const ADAPTERS: &[&str] = &["rekordbox-xml", "traktor-nml"];
 
 /// Something the converter skipped or changed, and why.
 #[derive(Debug, Clone)]
@@ -41,18 +42,33 @@ pub struct WriteOutcome {
     /// Indexes into `doc.tracks` of the tracks written, in file order.
     pub written: Vec<usize>,
     pub skipped: Vec<Note>,
+    /// Tracks written, but only approximately, because the app's format cannot hold the
+    /// data exactly (for example a variable-tempo grid in a single-tempo format).
+    pub approximated: Vec<Note>,
 }
 
 pub trait Adapter {
     fn name(&self) -> &'static str;
+    /// The `ext` key this adapter keeps the app's own data under: `dev.openanalysis.` plus
+    /// the app name (the part of the adapter name before the first `-`).
+    fn ext_key(&self) -> String {
+        let app = self.name().split('-').next().unwrap_or("");
+        format!("dev.openanalysis.{app}")
+    }
     /// `input` is the app's file or folder.
     fn read(&self, input: &Path, ctx: &mut Ctx) -> Result<ReadOutcome, String>;
     fn write(&self, doc: &Document, output: &Path, ctx: &mut Ctx) -> Result<WriteOutcome, String>;
 }
 
+/// `--help` text listing the adapters.
+pub fn adapters_help() -> String {
+    format!("Adapters: {}", ADAPTERS.join(", "))
+}
+
 pub fn adapter(name: &str) -> Option<Box<dyn Adapter>> {
     match name {
         "rekordbox-xml" => Some(Box::new(rekordbox::RekordboxXml)),
+        "traktor-nml" => Some(Box::new(traktor::TraktorNml)),
         _ => None,
     }
 }

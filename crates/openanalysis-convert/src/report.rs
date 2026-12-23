@@ -67,7 +67,24 @@ fn same(a: &Value, b: &Value) -> bool {
 
 type Seen = BTreeMap<(String, &'static str), BTreeSet<usize>>;
 
-fn compare(a: &Value, b: &Value, unit_id: usize, seen: &mut Seen) {
+const EXT_PREFIX: &str = "dev.openanalysis.";
+
+/// Another app's `ext` data is one line per app, not one per field: the target format has
+/// no place for any of it. Data the written file's own app adds on read-back (ids, raw
+/// attributes) is bookkeeping, not loss: `None` skips it.
+fn ext_path(path: &str, kind: &str, native: &str) -> Option<String> {
+    let Some(i) = path.find(EXT_PREFIX) else {
+        return Some(path.to_string());
+    };
+    let rest = &path[i + EXT_PREFIX.len()..];
+    let app = rest.split(['.', '[']).next().unwrap_or("");
+    if format!("{EXT_PREFIX}{app}") == native {
+        return (kind != "added").then(|| path.to_string());
+    }
+    Some(path[..i + EXT_PREFIX.len() + app.len()].to_string())
+}
+
+fn compare(a: &Value, b: &Value, unit_id: usize, native: &str, seen: &mut Seen) {
     let (mut fa, mut fb) = (BTreeMap::new(), BTreeMap::new());
     flatten(a, String::new(), &mut fa);
     flatten(b, String::new(), &mut fb);
@@ -77,21 +94,22 @@ fn compare(a: &Value, b: &Value, unit_id: usize, seen: &mut Seen) {
             Some(y) if !same(x, y) => "changed",
             _ => continue,
         };
-        seen.entry((generalize(p), kind))
-            .or_default()
-            .insert(unit_id);
+        if let Some(g) = ext_path(&generalize(p), kind, native) {
+            seen.entry((g, kind)).or_default().insert(unit_id);
+        }
     }
     for p in fb.keys().filter(|p| !fa.contains_key(*p)) {
-        seen.entry((generalize(p), "added"))
-            .or_default()
-            .insert(unit_id);
+        if let Some(g) = ext_path(&generalize(p), "added", native) {
+            seen.entry((g, "added")).or_default().insert(unit_id);
+        }
     }
 }
 
 /// Compare `doc` with `back`, the same document read from the written file. `written`
 /// lists the indexes of `doc.tracks` the writer wrote, in file order. Both documents'
-/// track and collection ids must already agree.
-pub fn diff(doc: &Document, written: &[usize], back: &Document) -> Vec<Loss> {
+/// track and collection ids must already agree. `native` is the `ext` key of the app the
+/// file was written for.
+pub fn diff(doc: &Document, written: &[usize], back: &Document, native: &str) -> Vec<Loss> {
     let mut seen = Seen::new();
     for (j, &i) in written.iter().enumerate() {
         let Some(bt) = back.tracks.get(j) else { break };
@@ -104,11 +122,11 @@ pub fn diff(doc: &Document, written: &[usize], back: &Document) -> Vec<Loss> {
                 o.remove("id");
             }
         }
-        compare(&a, &b, i, &mut seen);
+        compare(&a, &b, i, native, &mut seen);
     }
     let coll = |d: &Document| serde_json::to_value(&d.collections).unwrap();
     let mut doc_level = Seen::new();
-    compare(&coll(doc), &coll(back), 0, &mut doc_level);
+    compare(&coll(doc), &coll(back), 0, native, &mut doc_level);
     let mut out: Vec<Loss> = seen
         .into_iter()
         .map(|((path, kind), ids)| Loss {

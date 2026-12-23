@@ -5,8 +5,6 @@ use openanalysis::{Collection, Document, Track};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
-pub use crate::rekordbox::EXT_KEY;
-
 pub fn new_id() -> String {
     uuid::Uuid::now_v7().to_string()
 }
@@ -18,8 +16,17 @@ fn hash_of(t: &Track) -> Option<&str> {
         .or(t.identity.file_sha256.as_deref())
 }
 
-fn track_id_of(t: &Track) -> Option<&str> {
-    t.ext.as_ref()?.get(EXT_KEY)?.get("track_id")?.as_str()
+/// The app's own id for the track: under `ext_key` when given, else under the first
+/// `dev.openanalysis.*` block that has one.
+fn track_id_of<'a>(t: &'a Track, ext_key: Option<&str>) -> Option<&'a str> {
+    let ext = t.ext.as_ref()?;
+    match ext_key {
+        Some(k) => ext.get(k)?.get("track_id")?.as_str(),
+        None => ext
+            .iter()
+            .filter(|(k, _)| k.starts_with("dev.openanalysis."))
+            .find_map(|(_, v)| v.get("track_id")?.as_str()),
+    }
 }
 
 /// The track's data without `id` and `updated`, for "did it change".
@@ -56,15 +63,15 @@ pub fn now() -> String {
     )
 }
 
-/// Give each track of `new` the id of its match in `old`: by app track id first, then by
+/// Give each track of `new` the id of its match in `old`: by the app's track id (`ext_key`) first, then by
 /// hash. A hash that matches more than one track on either side is reported, never guessed.
 /// A matched track whose data did not change keeps `updated`; a changed one gets the time.
-pub fn apply(new: &mut Document, old: &Document) -> Vec<Note> {
+pub fn apply(new: &mut Document, old: &Document, ext_key: Option<&str>) -> Vec<Note> {
     let mut notes = Vec::new();
     let mut by_tid: HashMap<&str, Vec<usize>> = HashMap::new();
     let mut by_hash: HashMap<&str, Vec<usize>> = HashMap::new();
     for (i, t) in old.tracks.iter().enumerate() {
-        if let Some(k) = track_id_of(t) {
+        if let Some(k) = track_id_of(t, ext_key) {
             by_tid.entry(k).or_default().push(i);
         }
         if let Some(h) = hash_of(t) {
@@ -80,7 +87,7 @@ pub fn apply(new: &mut Document, old: &Document) -> Vec<Note> {
     let mut used: HashSet<usize> = HashSet::new();
     let mut matched: Vec<Option<usize>> = vec![None; new.tracks.len()];
     for (j, t) in new.tracks.iter().enumerate() {
-        if let Some(c) = track_id_of(t).and_then(|k| by_tid.get(k)) {
+        if let Some(c) = track_id_of(t, ext_key).and_then(|k| by_tid.get(k)) {
             if let [i] = c.as_slice() {
                 if used.insert(*i) {
                     matched[j] = Some(*i);

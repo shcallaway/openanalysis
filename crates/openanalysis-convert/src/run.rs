@@ -121,7 +121,8 @@ pub fn run(o: &Options, err: &mut String) -> Result<(), String> {
     };
     if let Some(old) = &o.ids_from {
         let old = load_oa(old)?;
-        let ambiguous = ids::apply(&mut doc, &old);
+        let ext_key = from.as_ref().map(|a| a.ext_key());
+        let ambiguous = ids::apply(&mut doc, &old, ext_key.as_deref());
         list("ids not reused (ambiguous)", &ambiguous, err);
     }
     check(&doc, "the converted library")?;
@@ -143,13 +144,14 @@ pub fn run(o: &Options, err: &mut String) -> Result<(), String> {
                 doc.tracks.len()
             ));
             list("tracks not written", &out.skipped, err);
+            list("tracks written approximately", &out.approximated, err);
             let mut back = a
                 .read(&o.output, &mut ctx)
                 .map_err(|e| format!("the written file cannot be read back: {e}"))?
                 .doc;
             report::align_ids(&doc, &out.written, &mut back);
             check(&back, "the written file, read back,")?;
-            let loss = report::diff(&doc, &out.written, &back);
+            let loss = report::diff(&doc, &out.written, &back, &a.ext_key());
             if back.tracks.len() != out.written.len() {
                 err.push_str(&format!(
                     "loss: {} tracks written, {} read back\n",
