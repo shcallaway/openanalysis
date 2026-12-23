@@ -135,7 +135,12 @@ fn parse_pair(s: &str) -> Option<Pair> {
     // 0 means "unset" in tags; the spec wants 1 or more and number <= total.
     let n: u32 = a.trim().parse().ok().filter(|n| *n >= 1)?;
     let t = match b {
-        Some(b) => Some(b.trim().parse::<u32>().ok().filter(|t| *t >= 1 && n <= *t)?),
+        Some(b) => Some(
+            b.trim()
+                .parse::<u32>()
+                .ok()
+                .filter(|t| *t >= 1 && n <= *t)?,
+        ),
         None => None,
     };
     Some((Some(n), t))
