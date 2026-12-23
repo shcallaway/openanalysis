@@ -12,6 +12,8 @@
 //! - `raw`: the original text of values this adapter rewrites (`INFO.RANKING`, ...).
 //! - `elements`: child elements of `ENTRY` this adapter does not know, as XML text.
 //! - `grid_cue` / `grid_extra`: the attributes of the grid marker, and any further ones.
+//!   The `GRID` child Traktor 3 and later put inside the marker repeats `TEMPO BPM`: the
+//!   reader ignores it and the writer emits it.
 //! - `track_id`: Traktor's own key for the track, `VOLUME` + `DIR` + `FILE`, which is
 //!   also what playlists point at.
 //!
@@ -1281,8 +1283,13 @@ fn entry_xml(
                 "START",
                 Some(format!("{:.6}", from_gapless(s.anchor, info) * 1000.0)),
             );
+            // Traktor 3 and later repeat the tempo in a GRID child of the grid marker.
+            let grid_bpm = tempo
+                .iter()
+                .find(|(k, _)| k == "BPM")
+                .map_or_else(|| format!("{:.6}", s.bpm), |(_, v)| v.clone());
             cues.push(format!(
-                "<CUE_V2 {}></CUE_V2>",
+                "<CUE_V2 {}><GRID BPM=\"{}\"></GRID></CUE_V2>",
                 ordered(
                     p,
                     &[
@@ -1294,7 +1301,8 @@ fn entry_xml(
                         "REPEATS",
                         "HOTCUE"
                     ]
-                )
+                ),
+                esc(&grid_bpm)
             ));
         }
         None => {
