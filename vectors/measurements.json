@@ -90,6 +90,18 @@
  },
  {
   "decoder": "symphonia",
+  "file": "click-itunsmpb.mp3",
+  "sample_rate": 44100,
+  "length_samples": 88704,
+  "clicks": [
+   3310.0,
+   23155.0,
+   45205.0,
+   67255.0
+  ]
+ },
+ {
+  "decoder": "symphonia",
   "file": "click-lame-header.mp3",
   "sample_rate": 44100,
   "length_samples": 88200,
@@ -98,6 +110,18 @@
    22050.0,
    44100.0,
    66150.0
+  ]
+ },
+ {
+  "decoder": "symphonia",
+  "file": "click-lame-mixedcase.mp3",
+  "sample_rate": 44100,
+  "length_samples": 89856,
+  "clicks": [
+   3310.0,
+   23155.0,
+   45205.0,
+   67255.0
   ]
  },
  {
@@ -243,6 +267,18 @@
  },
  {
   "decoder": "ffmpeg",
+  "file": "click-itunsmpb.mp3",
+  "sample_rate": 44100,
+  "length_samples": 89856,
+  "clicks": [
+   3310.0,
+   23155.0,
+   45205.0,
+   67255.0
+  ]
+ },
+ {
+  "decoder": "ffmpeg",
   "file": "click-lame-header.mp3",
   "sample_rate": 44100,
   "length_samples": 88200,
@@ -251,6 +287,18 @@
    22050.0,
    44100.0,
    66150.0
+  ]
+ },
+ {
+  "decoder": "ffmpeg",
+  "file": "click-lame-mixedcase.mp3",
+  "sample_rate": 44100,
+  "length_samples": 89856,
+  "clicks": [
+   3310.0,
+   23155.0,
+   45205.0,
+   67255.0
   ]
  },
  {

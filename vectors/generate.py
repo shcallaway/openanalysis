@@ -184,6 +184,39 @@ def strip_lame_fields(src: Path, dst: Path) -> None:
     _ = dst.write_bytes(buf)
 
 
+def with_mp3_itunsmpb(src: Path, dst: Path, priming: int, padding: int, total: int) -> None:
+    """Prefix an ID3v2.3 tag whose COMM frame carries iTunSMPB, as iTunes writes it."""
+    zeros = " 00000000" * 8
+    text = f" 00000000 {priming:08X} {padding:08X} {total:016X}{zeros}"
+    body = b"\0" + b"eng" + b"iTunSMPB\0" + text.encode()
+    frame = b"COMM" + struct.pack(">IH", len(body), 0) + body
+    size = len(frame)
+    syncsafe = bytes([(size >> 21) & 0x7F, (size >> 14) & 0x7F, (size >> 7) & 0x7F, size & 0x7F])
+    _ = dst.write_bytes(b"ID3\x03\x00\x00" + syncsafe + frame + src.read_bytes())
+
+
+def lame_mixed_case(src: Path, dst: Path) -> None:
+    """Rewrite the LAME extension's encoder string from `LAME` to `Lame`, as some taggers do.
+
+    The delay and padding fields are untouched; the tag CRC no longer matches.
+    """
+    buf = bytearray(src.read_bytes())
+    at = buf.find(b"LAME")
+    if at < 0:
+        raise ValueError("no LAME extension")
+    buf[at : at + 4] = b"Lame"
+    _ = dst.write_bytes(buf)
+
+
+def decoded_frames(path: Path) -> int:
+    """Frames ffmpeg decodes from `path` with no trimming signalled (MP3 without tags)."""
+    with tempfile.TemporaryDirectory() as t:
+        out = Path(t) / "d.wav"
+        run("ffmpeg", "-y", "-loglevel", "error", "-i", path, "-f", "wav", out)
+        with wave.open(str(out), "rb") as w:
+            return w.getnframes()
+
+
 def write_beat_source(path: Path, rate: int, beats_s: list[float], seconds: float) -> Source:
     """Like write_source, with one click per beat time."""
     n = round(seconds * rate)
@@ -359,6 +392,45 @@ def main(only: set[str]) -> None:
                 ),
                 48,
                 encoder_delay_unsignalled=576,
+            )
+        )
+
+        # LAME extension with a mixed-case encoder string (`Lame3.101`): the delay is still
+        # signalled. Seen in the wild after re-tagging (`Lame3.100`).
+        lame_mixed_case(HERE / "click-lame-header.mp3", put("click-lame-mixedcase.mp3"))
+        out.append(
+            expected(
+                "click-lame-mixedcase.mp3",
+                "mp3",
+                s44,
+                c44,
+                None,
+                (
+                    "LAME extension whose encoder string reads `Lame` (tag CRC broken): the delay "
+                    + "field still counts, so 576 + 529 are removed as with the LAME header vector."
+                ),
+                48,
+                encoder_delay=576,
+            )
+        )
+
+        # No Xing frame, but an iTunes-style iTunSMPB comment in ID3v2 (priming = the 576 delay).
+        raw = HERE / "click-no-header.mp3"
+        frames = decoded_frames(raw)
+        with_mp3_itunsmpb(raw, put("click-itunsmpb.mp3"), 576, frames - 576 - 529 - n44, n44)
+        out.append(
+            expected(
+                "click-itunsmpb.mp3",
+                "mp3",
+                s44,
+                c44,
+                n44,
+                (
+                    "Headerless stream with an ID3v2 COMM iTunSMPB (priming 576, valid length): "
+                    + "priming + 529 removed, length from iTunSMPB."
+                ),
+                48,
+                encoder_delay=576,
             )
         )
 

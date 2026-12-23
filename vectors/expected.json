@@ -203,6 +203,50 @@
       "encoder_delay_unsignalled": 576
     },
     {
+      "file": "click-lame-mixedcase.mp3",
+      "format": "mp3",
+      "sample_rate": 44100,
+      "channels": 2,
+      "source_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_length_samples": null,
+      "tolerance_samples": 48,
+      "note": "LAME extension whose encoder string reads `Lame` (tag CRC broken): the delay field still counts, so 576 + 529 are removed as with the LAME header vector.",
+      "encoder_delay": 576
+    },
+    {
+      "file": "click-itunsmpb.mp3",
+      "format": "mp3",
+      "sample_rate": 44100,
+      "channels": 2,
+      "source_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_length_samples": 88200,
+      "tolerance_samples": 48,
+      "note": "Headerless stream with an ID3v2 COMM iTunSMPB (priming 576, valid length): priming + 529 removed, length from iTunSMPB.",
+      "encoder_delay": 576
+    },
+    {
       "file": "click-aac-editlist-itunsmpb.m4a",
       "format": "mp4",
       "sample_rate": 44100,
