@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<VirtualDJ_Database Version="8.2">
+<Song FilePath="@ROOT@/vectors/click-44k.flac" FileSize="1" Flag="1">
+  <Tags Author="Example Artist" Title="Steady &amp; Bright" Album="Click Tests" Genre="Techno" Year="2024" TrackNumber="3" Label="Test Label" Remix="Extended Mix" Composer="Example Composer" Stars="4" Key="Am" Flag="1" />
+  <Infos SongLength="2.000000" PlayCount="4" FirstSeen="1764547200" LastPlay="1766448000" Bitrate="1411" Cover="34" />
+  <Comment>Fixture, FLAC</Comment>
+  <Scan Version="801" Bpm="0.500000" Phase="0.050000" AltBpm="0.250000" Volume="0.9" Flag="32768" />
+  <Poi Pos="0.050000" Type="automix" Point="realStart" />
+  <Poi Pos="1.950000" Type="automix" Point="realEnd" />
+  <Poi Name="Drop" Pos="0.500000" Num="1" Type="cue" Color="4280746004" />
+  <Poi Name="Cue 2" Pos="1.000000" Num="2" />
+  <Poi Name="Loop A" Pos="1.000000" Num="-1" Color="4278190335" Type="loop" Size="1.0" Slot="1" />
+  <Poi Pos="0.250000" Type="remix" Name="Fixture remix" />
+</Song>
+<Song FilePath="@ROOT@/vectors/click-lame-header.mp3" FileSize="1">
+  <Tags Author="Example Artist" Title="Phase Far From Zero" Year="2024-06-07" TrackNumber="1/12" Stars="0" />
+  <Infos SongLength="2.000000" FirstSeen="1764547200" />
+  <Scan Version="801" Bpm="0.468750" Phase="57.559456" Key="C#m" />
+  <Poi Name="Intro" Pos="0.200000" Num="1" Type="cue" />
+</Song>
+<Song FilePath="@ROOT@/vectors/click-no-header.mp3" FileSize="1">
+  <Tags Author="Other Artist" Title="Grid In A Poi" Key="8B" />
+  <Infos SongLength="2.000000" />
+  <Scan Version="800" Bpm="0.468750" />
+  <Poi Type="beatgrid" Pos="0.062000" />
+  <Poi Name="Memory" Pos="0.500000" Type="cue" />
+</Song>
+<Song FilePath="@ROOT@/vectors/click-aac-apple.m4a" FileSize="1">
+  <Tags Author="Other Artist" Title="No Grid" Key="Zz" />
+  <Infos SongLength="2.000000" />
+  <Scan Version="801" Bpm="0.000000" Volume="0.5" />
+  <Poi Name="First click" Pos="0.098000" Num="1" Type="cue" />
+</Song>
+<Song FilePath="@ROOT@/vectors/click-44k.wav" FileSize="1">
+  <Tags Title="Tempo Only" />
+  <Scan Version="801" Bpm="0.488281" />
+</Song>
+<Song FilePath="@ROOT@/vectors/click-lame-badcrc.mp3" FileSize="1">
+  <Tags Title="Junk Tags" Year="2024-00-00" TrackNumber="0" />
+</Song>
+<Song FilePath="/nonexistent/My Music/Cafe.mp3" FileSize="1">
+  <Tags Author="Missing" Title="Not on this disk" />
+</Song>
+<Song FilePath="netsearch://example/stream" FileSize="0">
+  <Tags Title="A stream" />
+</Song>
+</VirtualDJ_Database>

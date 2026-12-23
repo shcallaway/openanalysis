@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<VirtualFolder noDuplicates="no">
+ <song path="@ROOT@/vectors/click-no-header.mp3" size="1" idx="1"/>
+ <song path="@ROOT@/vectors/click-44k.flac" size="1" idx="2"/>
+</VirtualFolder>

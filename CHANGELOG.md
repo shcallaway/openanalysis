@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `openanalysis convert`: Traktor NML (`--from/--to traktor-nml`), and app to app in one command (`--from rekordbox-xml --to traktor-nml`). A variable-tempo grid Traktor cannot hold is listed per track. Traktor's timing offsets are unmeasured until `vectors/TRAKTOR-TIMING.md` has been run.
+- `openanalysis convert --from/--to virtualdj`: VirtualDJ `database.xml` (and `MyLists` playlists when given the VirtualDJ folder) to and from OpenAnalysis, with `--ids-from` and the measured loss report. VirtualDJ's timing is unmeasured until `vectors/VIRTUALDJ-TIMING.md` has been run.
 - `openanalysis convert`: Rekordbox XML to and from OpenAnalysis, with `--ids-from` and a measured loss report (new crate `openanalysis-convert`). Rekordbox's timing offsets are unmeasured until `vectors/REKORDBOX-TIMING.md` has been run.
 - `openanalysis convert --from/--to serato`: reads `_Serato_` (database, crates, cues, loops, grids) and writes verified copies of MP3, AIFF, FLAC and M4A files with Serato's data, never touching the originals. Timing is unmeasured until `vectors/SERATO-TIMING.md` has been run.
 
