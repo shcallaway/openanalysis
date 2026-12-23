@@ -152,6 +152,18 @@
     "identity": {
       "type": "object",
       "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "audio_sha256"
+          ]
+        },
+        {
+          "required": [
+            "file_sha256"
+          ]
+        }
+      ],
       "properties": {
         "audio_sha256": {
           "$ref": "#/$defs/sha256"
@@ -650,68 +662,25 @@
         "identity"
       ],
       "additionalProperties": false,
-      "allOf": [
-        {
-          "if": {
-            "anyOf": [
-              {
-                "required": [
-                  "analysis"
-                ]
-              },
-              {
-                "required": [
-                  "cues"
-                ]
-              }
-            ]
-          },
-          "then": {
+      "if": {
+        "anyOf": [
+          {
             "required": [
-              "audio"
-            ]
-          }
-        },
-        {
-          "if": {
-            "anyOf": [
-              {
-                "required": [
-                  "audio"
-                ]
-              },
-              {
-                "required": [
-                  "analysis"
-                ]
-              },
-              {
-                "required": [
-                  "cues"
-                ]
-              }
+              "analysis"
             ]
           },
-          "then": {
-            "properties": {
-              "identity": {
-                "anyOf": [
-                  {
-                    "required": [
-                      "audio_sha256"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "file_sha256"
-                    ]
-                  }
-                ]
-              }
-            }
+          {
+            "required": [
+              "cues"
+            ]
           }
-        }
-      ],
+        ]
+      },
+      "then": {
+        "required": [
+          "audio"
+        ]
+      },
       "properties": {
         "id": {
           "$ref": "#/$defs/uuid"

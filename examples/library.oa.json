@@ -338,30 +338,6 @@
       "identity": {
         "audio_sha256": "8f2b6c1d0e9a7b3c5d4e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4"
       }
-    },
-    {
-      "id": "019b4c6e-2f00-7a10-8c3e-5b1d2e7f9a03",
-      "updated": "2026-12-23T09:10:00Z",
-      "identity": {},
-      "metadata": {
-        "title": "Wanted Title",
-        "artists": [
-          "Wanted Artist"
-        ],
-        "genres": [
-          "House"
-        ],
-        "year": 2026,
-        "bpm": 124.0,
-        "tags": [
-          "Hip-Hop/Rap"
-        ]
-      },
-      "ext": {
-        "com.example.myapp": {
-          "wanted_url": "https://example.com/track/1"
-        }
-      }
     }
   ],
   "collections": [
@@ -404,8 +380,7 @@
       "id": "0193f6a2-8000-7000-8000-000000000003",
       "name": "Crate: new this week",
       "tracks": [
-        "0193f6a2-7c1e-7b52-9a40-3d2f5e8c1a79",
-        "019b4c6e-2f00-7a10-8c3e-5b1d2e7f9a03"
+        "0193f6a2-7c1e-7b52-9a40-3d2f5e8c1a79"
       ]
     }
   ]
