@@ -132,9 +132,10 @@ fn parse_pair(s: &str) -> Option<Pair> {
         Some((a, b)) => (a, Some(b)),
         None => (s, None),
     };
-    let n = a.trim().parse().ok()?;
+    // 0 means "unset" in tags; the spec wants 1 or more and number <= total.
+    let n: u32 = a.trim().parse().ok().filter(|n| *n >= 1)?;
     let t = match b {
-        Some(b) => Some(b.trim().parse().ok()?),
+        Some(b) => Some(b.trim().parse::<u32>().ok().filter(|t| *t >= 1 && n <= *t)?),
         None => None,
     };
     Some((Some(n), t))
@@ -148,19 +149,47 @@ type Year = (Option<u32>, Option<String>);
 
 fn is_full_date(s: &str) -> bool {
     let b = s.as_bytes();
-    b.len() == 10
+    if !(b.len() == 10
         && b[4] == b'-'
         && b[7] == b'-'
         && s.chars()
             .enumerate()
-            .all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
+            .all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit()))
+    {
+        return false;
+    }
+    let (y, m, d): (u32, u32, u32) = match (s[..4].parse(), s[5..7].parse(), s[8..].parse()) {
+        (Ok(y), Ok(m), Ok(d)) => (y, m, d),
+        _ => return false,
+    };
+    let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    let days = match m {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return false,
+    };
+    (1..=days).contains(&d)
 }
 
+/// A real calendar date maps to `release_date` and `year`. A year alone, or a
+/// date that is not a real one (`2024-00-00`), keeps only the leading year;
+/// the raw text stays in ext so the write leg restores it. Anything else is
+/// not mapped.
 fn parse_year(s: &str) -> Option<Year> {
     if is_full_date(s) {
         return Some((s[..4].parse().ok(), Some(s.to_string())));
     }
-    Some((Some(s.trim().parse().ok()?), None))
+    let t = s.trim();
+    if let Ok(y) = t.parse::<u32>() {
+        return (y <= 9999).then_some((Some(y), None));
+    }
+    let b = t.as_bytes();
+    if b.len() >= 5 && b[4] == b'-' && b[..4].iter().all(u8::is_ascii_digit) {
+        return Some((t[..4].parse().ok(), None));
+    }
+    None
 }
 
 fn year_text(y: &Year) -> Option<String> {

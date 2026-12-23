@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <DJ_PLAYLISTS Version="1.0.0">
   <PRODUCT Name="rekordbox" Version="7.0.9" Company="AlphaTheta"/>
-  <COLLECTION Entries="6">
+  <COLLECTION Entries="7">
     <TRACK TrackID="11" Name="Steady &amp; Bright" Artist="Example Artist" Composer="Example Composer" Album="Click Tests" Genre="Techno" Kind="FLAC File" Size="1" TotalTime="2" DiscNumber="1" TrackNumber="3/12" Year="2024" AverageBpm="120.00" DateAdded="2026-12-01" BitRate="1411" SampleRate="44100" Comments="Fixture, FLAC" PlayCount="4" Rating="204" Location="file://localhost@ROOT@/vectors/click-44k.flac" Remixer="Remix Person" Tonality="Am" Label="Test Label" Colour="0xFF007F">
       <TEMPO Inizio="0.050" Bpm="120.00" Metro="4/4" Battito="1"/>
       <POSITION_MARK Name="Drop" Type="0" Start="0.500" Num="0" Red="40" Green="226" Blue="20"/>
@@ -24,6 +24,7 @@
       <POSITION_MARK Name="Early" Type="0" Start="0.020" Num="2"/>
     </TRACK>
     <TRACK TrackID="15" Name="Plain WAV" Kind="WAV File" Size="1" SampleRate="44100" Location="file://localhost@ROOT@/vectors/click-44k.wav"/>
+    <TRACK TrackID="17" Name="Junk Tags" Kind="WAV File" Size="1" SampleRate="44100" TrackNumber="0" DiscNumber="2/1" Year="2024-00-00" Location="file://localhost@ROOT@/vectors/click-44k.wav"/>
     <TRACK TrackID="16" Name="Not on this disk" Artist="Missing" Kind="MP3 File" Size="1" Location="file://localhost/nonexistent/My%20Music/Caf%C3%A9.mp3"/>
   </COLLECTION>
   <PLAYLISTS>

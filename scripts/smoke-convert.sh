@@ -16,7 +16,7 @@ sed "s#@ROOT@#$PWD#" examples/rekordbox/library.xml > "$tmp/library.xml"
 
 "$bin" convert "$tmp/library.xml" --from rekordbox-xml -o "$tmp/a.oa.json" 2> "$tmp/read.log" || fail "read"
 cat "$tmp/read.log"
-grep -q "read: 5 of 6 tracks, 1 skipped" "$tmp/read.log" || fail "expected 5 of 6 tracks, 1 skipped"
+grep -q "read: 6 of 7 tracks, 1 skipped" "$tmp/read.log" || fail "expected 6 of 7 tracks, 1 skipped"
 "$bin" validate "$tmp/a.oa.json" || fail "a.oa.json does not validate"
 
 "$bin" convert "$tmp/a.oa.json" --to rekordbox-xml -o "$tmp/b.xml" 2> "$tmp/write.log" || fail "write"

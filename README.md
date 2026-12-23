@@ -76,7 +76,7 @@ openanalysis convert rekordbox.xml --from rekordbox-xml --ids-from old.oa.json -
 
 ```text
 $ openanalysis convert examples/rekordbox/library.xml --from rekordbox-xml -o library.oa.json
-read: 5 of 6 tracks, 1 skipped
+read: 6 of 7 tracks, 1 skipped
 skipped tracks: 1
   Missing - Not on this disk: audio file not found: /nonexistent/My Music/Café.mp3
 ```
