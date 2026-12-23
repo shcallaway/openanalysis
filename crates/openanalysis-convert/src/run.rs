@@ -155,7 +155,7 @@ pub fn run(o: &Options, err: &mut String) -> Result<(), String> {
                 .read(&o.output, &mut ctx)
                 .map_err(|e| format!("the written file cannot be read back: {e}"))?
                 .doc;
-            report::align_ids(&doc, &out.written, &mut back);
+            let reordered = report::align_ids(&doc, &out.written, &mut back);
             check(&back, "the written file, read back,")?;
             let loss = report::diff(&doc, &out.written, &back, &a.ext_key());
             if back.tracks.len() != out.written.len() {
@@ -165,11 +165,16 @@ pub fn run(o: &Options, err: &mut String) -> Result<(), String> {
                     back.tracks.len()
                 ));
             }
-            if loss.is_empty() {
+            if reordered {
+                err.push_str(&format!(
+                    "loss: collections: order not kept, {out_name} lists them its own way\n"
+                ));
+            }
+            if loss.is_empty() && !reordered {
                 err.push_str(
                     "loss: none (reading the written file back gives the same document)\n",
                 );
-            } else {
+            } else if !loss.is_empty() {
                 err.push_str("loss (document vs the written file read back):\n");
                 for l in &loss {
                     err.push_str(&format!(

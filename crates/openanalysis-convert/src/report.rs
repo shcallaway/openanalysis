@@ -149,9 +149,11 @@ pub fn diff(doc: &Document, written: &[usize], back: &Document, native: &str) ->
     out
 }
 
-/// Make `back` use the ids of `doc`: tracks by position in `written`, collections by
-/// position in the tree, so the comparison never reports ids.
-pub fn align_ids(doc: &Document, written: &[usize], back: &mut Document) {
+/// Make `back` use the ids of `doc`: tracks by position in `written`, collections by kind
+/// and name within their parent (an app may list them in another order), so the comparison
+/// never reports ids. `back`'s collections are put in `doc`'s order; the result says whether
+/// any list had to be reordered, which the report states as loss.
+pub fn align_ids(doc: &Document, written: &[usize], back: &mut Document) -> bool {
     use openanalysis::Collection;
     let mut map = BTreeMap::new();
     for (j, &i) in written.iter().enumerate() {
@@ -160,7 +162,29 @@ pub fn align_ids(doc: &Document, written: &[usize], back: &mut Document) {
             bt.id = doc.tracks[i].id.clone();
         }
     }
-    fn walk(a: &[Collection], b: &mut [Collection], map: &BTreeMap<String, String>) {
+    fn key(c: &Collection) -> (bool, &str) {
+        match c {
+            Collection::Folder { name, .. } => (true, name),
+            Collection::Playlist { name, .. } => (false, name),
+        }
+    }
+    fn walk(a: &[Collection], b: &mut Vec<Collection>, map: &BTreeMap<String, String>) -> bool {
+        // Put b in a's order: each a takes the first unused b with the same kind and name.
+        let mut pool: Vec<Option<Collection>> = std::mem::take(b).into_iter().map(Some).collect();
+        let mut ordered = Vec::new();
+        let mut from = Vec::new();
+        for x in a {
+            let hit = pool
+                .iter()
+                .position(|y| y.as_ref().is_some_and(|y| key(y) == key(x)));
+            if let Some(k) = hit {
+                from.push(k);
+                ordered.push(pool[k].take().unwrap());
+            }
+        }
+        ordered.extend(pool.into_iter().flatten());
+        *b = ordered;
+        let mut reordered = !from.windows(2).all(|w| w[0] < w[1]);
         for (x, y) in a.iter().zip(b.iter_mut()) {
             match (x, y) {
                 (
@@ -176,7 +200,7 @@ pub fn align_ids(doc: &Document, written: &[usize], back: &mut Document) {
                     },
                 ) => {
                     *ib = ia.clone();
-                    walk(ca, cb, map);
+                    reordered |= walk(ca, cb, map);
                 }
                 (
                     Collection::Playlist { id: ia, .. },
@@ -192,8 +216,10 @@ pub fn align_ids(doc: &Document, written: &[usize], back: &mut Document) {
                 _ => {}
             }
         }
+        reordered
     }
-    if let (Some(a), Some(b)) = (&doc.collections, &mut back.collections) {
-        walk(a, b, &map);
+    match (&doc.collections, &mut back.collections) {
+        (Some(a), Some(b)) => walk(a, b, &map),
+        _ => false,
     }
 }

@@ -67,7 +67,7 @@ const CAMELOT_MAJ: [&str; 12] = [
 ];
 
 /// `Am`, `C#m`, `Db`, `F# minor`, `8A`, `8B` to the spec's canonical `A:minor`.
-fn parse_key(s: &str) -> Option<String> {
+pub(crate) fn parse_key(s: &str) -> Option<String> {
     let s = s.trim();
     if let Some(letter) = s
         .chars()
@@ -116,7 +116,7 @@ fn parse_key(s: &str) -> Option<String> {
 }
 
 /// `A:minor` to Rekordbox's `Am`.
-fn key_text(canonical: &str) -> Option<String> {
+pub(crate) fn key_text(canonical: &str) -> Option<String> {
     let (note, mode) = canonical.split_once(':')?;
     match mode {
         "minor" => Some(format!("{note}m")),
@@ -150,9 +150,9 @@ fn pair_text(p: &Pair) -> Option<String> {
     p.0.map(|n| n.to_string())
 }
 
-type Year = (Option<u32>, Option<String>);
+pub(crate) type Year = (Option<u32>, Option<String>);
 
-fn is_full_date(s: &str) -> bool {
+pub(crate) fn is_full_date(s: &str) -> bool {
     let b = s.as_bytes();
     if !(b.len() == 10
         && b[4] == b'-'
@@ -182,7 +182,7 @@ fn is_full_date(s: &str) -> bool {
 /// date that is not a real one (`2024-00-00`), keeps only the leading year;
 /// the raw text stays in ext so the write leg restores it. Anything else is
 /// not mapped.
-fn parse_year(s: &str) -> Option<Year> {
+pub(crate) fn parse_year(s: &str) -> Option<Year> {
     if is_full_date(s) {
         return Some((s[..4].parse().ok(), Some(s.to_string())));
     }
@@ -197,7 +197,7 @@ fn parse_year(s: &str) -> Option<Year> {
     None
 }
 
-fn year_text(y: &Year) -> Option<String> {
+pub(crate) fn year_text(y: &Year) -> Option<String> {
     y.1.clone().or(y.0.map(|v| v.to_string()))
 }
 

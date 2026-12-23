@@ -9,6 +9,7 @@ pub mod probe;
 pub mod rekordbox;
 pub mod report;
 mod run;
+pub mod serato;
 pub mod traktor;
 
 pub use probe::{Ctx, FileInfo, HeaderCase};
@@ -18,7 +19,7 @@ use openanalysis::Document;
 use std::path::Path;
 
 /// Adapter names accepted by `--from` and `--to`.
-pub const ADAPTERS: &[&str] = &["rekordbox-xml", "traktor-nml"];
+pub const ADAPTERS: &[&str] = &["rekordbox-xml", "serato", "traktor-nml"];
 
 /// Something the converter skipped or changed, and why.
 #[derive(Debug, Clone)]
@@ -68,6 +69,7 @@ pub fn adapters_help() -> String {
 pub fn adapter(name: &str) -> Option<Box<dyn Adapter>> {
     match name {
         "rekordbox-xml" => Some(Box::new(rekordbox::RekordboxXml)),
+        "serato" => Some(Box::new(serato::Serato)),
         "traktor-nml" => Some(Box::new(traktor::TraktorNml)),
         _ => None,
     }
