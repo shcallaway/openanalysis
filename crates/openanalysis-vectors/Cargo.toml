@@ -12,6 +12,7 @@ name = "oa-vectors"
 path = "src/main.rs"
 
 [dependencies]
+openanalysis = { path = "../openanalysis" }
 serde_json = { version = "1", features = ["preserve_order"] }
 # Same version and feature set DJC decodes with.
 symphonia = { version = "0.5", features = ["mp3", "flac", "wav", "isomp4", "aac", "alac", "aiff"] }

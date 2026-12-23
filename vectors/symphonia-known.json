@@ -5,6 +5,11 @@
     "click-aac-editlist.m4a": {"click_delta_samples": 1024, "length_delta_samples": 1912, "why": "symphonia isomp4 ignores the edit list: priming (1024) and end padding stay in the output."},
     "click-aac-itunsmpb.m4a": {"click_delta_samples": 1024, "length_delta_samples": 1912, "why": "symphonia ignores iTunSMPB."},
     "click-aac-apple.m4a": {"click_delta_samples": 2112, "length_delta_samples": 2936, "why": "symphonia ignores iTunSMPB (Apple priming 2112, padding 824)."},
-    "click-48k.opus": {"unsupported": true, "why": "symphonia 0.5 has no Opus decoder."}
+    "click-48k.opus": {"unsupported": true, "why": "symphonia 0.5 has no Opus decoder."},
+    "click-xing-no-lame.mp3": {"click_delta_samples": 529, "length_delta_samples": 0, "why": "Xing frame without the LAME extension: symphonia skips the Xing frame and removes nothing; the spec removes the 529 decoder delay."},
+    "click-lame-mixedcase.mp3": {"click_delta_samples": 1105, "length_delta_samples": 0, "why": "symphonia only trusts the encoder strings LAME, Lavf and Lavc: a `Lame` extension is ignored, so neither the 576 delay nor the 529 decoder delay is removed."},
+    "click-lame-badcrc.mp3": {"click_delta_samples": 1105, "length_delta_samples": 0, "why": "symphonia drops a LAME extension whose tag CRC fails, so nothing is removed; the spec trusts the `LAME` string."},
+    "click-itunsmpb.mp3": {"click_delta_samples": 1105, "length_delta_samples": 504, "why": "symphonia does not read iTunSMPB from an MP3's ID3 tag: priming (576) and decoder delay (529) stay, and the end padding too."},
+    "click-aac-editlist-itunsmpb.m4a": {"click_delta_samples": 1024, "length_delta_samples": 1912, "why": "symphonia ignores both the edit list and iTunSMPB, as for the single-signal files."}
   }
 }

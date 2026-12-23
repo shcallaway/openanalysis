@@ -41,6 +41,8 @@ pub struct Tag {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ext: Option<Ext>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -122,7 +124,11 @@ pub struct Metadata {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub track_number: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub track_total: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disc_number: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub disc_total: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comment: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -155,6 +161,8 @@ pub struct Source {
 pub struct Analysis {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grid: Option<Grid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tempo: Option<Tempo>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key: Option<Key>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -192,6 +200,15 @@ pub struct GridMarker {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Key {
     pub value: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<Source>,
+}
+
+/// A track tempo known without beat positions (typed by the user, or detected or tagged
+/// with no grid anchor). A grid, when present, wins over it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Tempo {
+    pub bpm: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<Source>,
 }

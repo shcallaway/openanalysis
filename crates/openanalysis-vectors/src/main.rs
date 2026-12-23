@@ -1,7 +1,9 @@
 //! Timing-vector tool.
 //!
 //! * `oa-vectors check [vectors-dir]`: decode every vector with symphonia (gapless on, the way
-//!   DJC does) and compare the click positions with `expected.json`. Prints one count line.
+//!   DJC does) and compare the click positions with `expected.json`. A vector with a
+//!   `grid_document` also has that sidecar's grid expanded (`openanalysis::grid::beats`) and
+//!   compared beat by beat with the clicks. Prints one count line.
 //! * `oa-vectors measure <audio-file>`: symphonia measurement as JSON.
 //! * `oa-vectors measure-wav <wav-file>`: the same click detector on a 16-bit PCM WAV produced
 //!   by another decoder (ffmpeg, afconvert), so every decoder column uses one detector.
@@ -207,6 +209,42 @@ fn fail(msg: &str) -> ExitCode {
     ExitCode::from(2)
 }
 
+/// Expand the grid of the sidecar `doc` and compare each beat with the expected clicks.
+fn grid_matches(dir: &Path, doc: &str, want: &[f64], rate: f64) -> Result<String, String> {
+    let text = std::fs::read_to_string(dir.join(doc)).map_err(|e| e.to_string())?;
+    let report = openanalysis::validate_str(&text, openanalysis::Layout::Sidecar);
+    if !report.is_valid() {
+        return Err(format!("document is not valid: {:?}", report.errors));
+    }
+    let d: openanalysis::Document = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let track = &d.tracks[0];
+    let grid = track
+        .analysis
+        .as_ref()
+        .and_then(|a| a.grid.as_ref())
+        .ok_or("no grid")?;
+    let end = track
+        .audio
+        .as_ref()
+        .and_then(|a| a.duration)
+        .ok_or("no duration")?;
+    let beats = openanalysis::grid::beats(grid, end);
+    if beats.len() != want.len() {
+        return Err(format!("{} beats, {} clicks", beats.len(), want.len()));
+    }
+    for (b, w) in beats.iter().zip(want) {
+        if (b.time * rate - w).abs() > 0.5 {
+            return Err(format!("beat at {} s, click at sample {w}", b.time));
+        }
+    }
+    let bars: Vec<u32> = beats.iter().map(|b| b.bar_beat).collect();
+    let display = openanalysis::grid::display_bpm(grid, Some(end)).unwrap_or(0.0);
+    Ok(format!(
+        "{} beats on the clicks, bar positions {bars:?}, display BPM {display}",
+        beats.len()
+    ))
+}
+
 fn check(dir: &Path) -> ExitCode {
     let expected: Value = match std::fs::read_to_string(dir.join("expected.json"))
         .map_err(|e| e.to_string())
@@ -245,6 +283,16 @@ fn check(dir: &Path) -> ExitCode {
                 continue;
             }
         };
+        if let Some(doc) = v["grid_document"].as_str() {
+            match grid_matches(dir, doc, &want, f64::from(pcm.sample_rate)) {
+                Ok(msg) => println!("GRID        {name}: {msg}"),
+                Err(e) => {
+                    bad += 1;
+                    println!("FAIL        {name}: grid in {doc}: {e}");
+                    continue;
+                }
+            }
+        }
         let got = detect_clicks(&pcm.mono);
         let fits = |shift: f64, len_shift: f64| {
             got.len() == want.len()

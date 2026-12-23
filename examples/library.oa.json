@@ -9,7 +9,12 @@
   "tags": [
     {
       "name": "Hip-Hop/Rap",
-      "color": "#a855f7"
+      "color": "#a855f7",
+      "ext": {
+        "com.example.myapp": {
+          "label_id": "7"
+        }
+      }
     }
   ],
   "tracks": [
@@ -327,6 +332,12 @@
           "end": 40.3
         }
       ]
+    },
+    {
+      "id": "019b4c6e-2f00-7a10-8c3e-5b1d2e7f9a02",
+      "identity": {
+        "audio_sha256": "8f2b6c1d0e9a7b3c5d4e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4"
+      }
     }
   ],
   "collections": [
@@ -341,7 +352,8 @@
           "name": "Warm-up",
           "tracks": [
             "0193f6a2-7c1e-7b52-9a40-3d2f5e8c1a77",
-            "0193f6a2-7c1e-7b52-9a40-3d2f5e8c1a78"
+            "0193f6a2-7c1e-7b52-9a40-3d2f5e8c1a78",
+            "019b4c6e-2f00-7a10-8c3e-5b1d2e7f9a02"
           ]
         },
         {

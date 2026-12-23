@@ -5,6 +5,7 @@
 //! Schema for the chosen layout, the semantic rules of spec section 15, and the
 //! read-write round-trip check that proves nothing (extensions included) is lost.
 
+pub mod grid;
 pub mod hash;
 mod model;
 mod schema;

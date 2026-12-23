@@ -6,6 +6,7 @@ use serde_json::Value;
 use std::collections::HashSet;
 
 pub fn check(doc: &Document, report: &mut Report) {
+    let registry = check_tags(doc, report);
     let mut ids = HashSet::new();
     for (i, track) in doc.tracks.iter().enumerate() {
         let base = format!("/tracks/{i}");
@@ -16,8 +17,70 @@ pub fn check(doc: &Document, report: &mut Report) {
             );
         }
         check_track(track, &base, report);
+        check_metadata(track, &base, registry.as_ref(), report);
     }
     check_collections(doc, &ids, report);
+}
+
+/// Tag registry names are unique; returns the set when the document has a registry.
+fn check_tags<'a>(doc: &'a Document, report: &mut Report) -> Option<HashSet<&'a str>> {
+    let tags = doc.tags.as_ref()?;
+    let mut names = HashSet::new();
+    for (i, t) in tags.iter().enumerate() {
+        if !names.insert(t.name.as_str()) {
+            report.error(
+                format!("/tags/{i}/name"),
+                format!("duplicate tag name {:?}", t.name),
+            );
+        }
+    }
+    Some(names)
+}
+
+fn check_metadata(
+    track: &Track,
+    base: &str,
+    registry: Option<&HashSet<&str>>,
+    report: &mut Report,
+) {
+    let Some(m) = &track.metadata else {
+        return;
+    };
+    let mb = format!("{base}/metadata");
+    if let (Some(n), Some(total)) = (m.track_number, m.track_total) {
+        if n > total {
+            report.error(
+                format!("{mb}/track_number"),
+                format!("track_number {n} is greater than track_total {total}"),
+            );
+        }
+    }
+    if let (Some(n), Some(total)) = (m.disc_number, m.disc_total) {
+        if n > total {
+            report.error(
+                format!("{mb}/disc_number"),
+                format!("disc_number {n} is greater than disc_total {total}"),
+            );
+        }
+    }
+    if let (Some(year), Some(date)) = (m.year, m.release_date.as_deref()) {
+        if date.get(..4).and_then(|y| y.parse::<u32>().ok()) != Some(year) {
+            report.error(
+                format!("{mb}/year"),
+                format!("year {year} differs from the year of release_date {date}"),
+            );
+        }
+    }
+    if let (Some(reg), Some(tags)) = (registry, &m.tags) {
+        for (i, t) in tags.iter().enumerate() {
+            if !reg.contains(t.as_str()) {
+                report.warning(
+                    format!("{mb}/tags/{i}"),
+                    format!("tag {t:?} is not in the document's tag registry"),
+                );
+            }
+        }
+    }
 }
 
 fn check_track(track: &Track, base: &str, report: &mut Report) {
