@@ -57,6 +57,44 @@ fn open(path: &Path) -> Result<File, String> {
     File::open(path).map_err(|e| err(path, e))
 }
 
+/// A tag item reduced to a name and a hash of everything in it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Item {
+    pub name: String,
+    hash: String,
+}
+
+impl Item {
+    fn new(name: &str, content: &str) -> Self {
+        Item {
+            name: name.to_string(),
+            hash: hash_of(content),
+        }
+    }
+}
+
+/// What differs between two fingerprints, for the error message.
+pub fn describe_diff(a: &[Item], b: &[Item]) -> String {
+    let names = |v: &[Item]| v.iter().map(|i| i.name.clone()).collect::<Vec<_>>();
+    let (na, nb) = (names(a), names(b));
+    if na != nb {
+        let gone: Vec<_> = na.iter().filter(|n| !nb.contains(n)).collect();
+        let new: Vec<_> = nb.iter().filter(|n| !na.contains(n)).collect();
+        return format!(
+            "items before {} after {}; gone {gone:?}, new {new:?}",
+            na.len(),
+            nb.len()
+        );
+    }
+    let changed: Vec<_> = a
+        .iter()
+        .zip(b)
+        .filter(|(x, y)| x.hash != y.hash)
+        .map(|(x, _)| x.name.clone())
+        .collect();
+    format!("changed: {changed:?}")
+}
+
 fn hash_of(s: &str) -> String {
     let mut h = DefaultHasher::new();
     s.hash(&mut h);
@@ -149,10 +187,10 @@ fn id3_apply(tag: &mut Id3v2Tag, it: &Items) {
     }
 }
 
-fn id3_fingerprint(tag: &Id3v2Tag) -> Vec<String> {
+fn id3_fingerprint(tag: &Id3v2Tag) -> Vec<Item> {
     tag.iter()
         .filter(|f| !is_managed_geob(f))
-        .map(|f| hash_of(&format!("{f:?}")))
+        .map(|f| Item::new(f.id_str(), &format!("{f:?}")))
         .collect()
 }
 
@@ -282,7 +320,7 @@ fn mp4_apply(ilst: &mut Ilst, it: &Items) {
     }
 }
 
-fn mp4_fingerprint(ilst: &Ilst) -> Vec<String> {
+fn mp4_fingerprint(ilst: &Ilst) -> Vec<Item> {
     let managed = ["markersv2", "markers", "beatgrid"];
     ilst.into_iter()
         .filter(|a| match a.ident() {
@@ -291,7 +329,7 @@ fn mp4_fingerprint(ilst: &Ilst) -> Vec<String> {
             }
             _ => true,
         })
-        .map(|a| hash_of(&format!("{a:?}")))
+        .map(|a| Item::new(&format!("{:?}", a.ident()), &format!("{a:?}")))
         .collect()
 }
 
@@ -366,7 +404,7 @@ pub fn write_items(path: &Path, container: &str, it: &Items) -> Result<(), Strin
 
 /// A hash per tag item that is not one of the managed Serato items, in order. Two files
 /// with the same fingerprint have the same other tags.
-pub fn fingerprint(path: &Path, container: &str) -> Result<Vec<String>, String> {
+pub fn fingerprint(path: &Path, container: &str) -> Result<Vec<Item>, String> {
     let mut f = open(path)?;
     match container {
         "mp3" => {
@@ -381,14 +419,17 @@ pub fn fingerprint(path: &Path, container: &str) -> Result<Vec<String>, String> 
             let a = FlacFile::read_from(&mut f, read_opts()).map_err(|e| err(path, e))?;
             let mut out = Vec::new();
             if let Some(vc) = a.vorbis_comments() {
-                out.push(hash_of(vc.vendor()));
+                out.push(Item::new("vendor", vc.vendor()));
                 for (k, v) in vc.items().filter(|(k, _)| !is_managed_flac(k)) {
-                    out.push(hash_of(&format!("{}={v}", k.to_ascii_uppercase())));
+                    out.push(Item::new(
+                        &k.to_ascii_uppercase(),
+                        &format!("{}={v}", k.to_ascii_uppercase()),
+                    ));
                 }
             }
             for p in a.pictures() {
-                out.push(hash_of(&format!("{:?}", p.1)));
-                out.push(hash_of(&format!("{:?}", p.0.data())));
+                out.push(Item::new("picture info", &format!("{:?}", p.1)));
+                out.push(Item::new("picture", &format!("{:?}", p.0.data())));
             }
             Ok(out)
         }
