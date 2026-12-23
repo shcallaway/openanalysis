@@ -50,3 +50,16 @@ Not covered by DJC's table, so most likely to be wrong: MP3 with only an `iTunSM
 | M4A (every header case) | 0 | UNMEASURED; Mixxx applies nothing |
 
 The session decides the real numbers and whether `HeaderCase` needs a split for MP3 (Mixxx tells four cases apart, the probe two).
+
+## Traktor
+
+**UNMEASURED.** Traktor's offsets from `gapless-v1` have not been measured, and Traktor is closed, so there is no source to read them from. `openanalysis-convert` uses the one published measurement it could find: the dub project's notes (`docs/spec/LIBRARY-FORMATS.md`, "Traktor's MP3 timeline is one frame later"), checked there on 20 MP3s against hand-tapped beats (+1.4 ms residual). Chosen from the file's header (`crates/openanalysis-convert/src/traktor.rs`, `offset_samples`):
+
+| File | Assumed Traktor offset (samples) |
+|---|---|
+| MP3 whose first frame is a Xing, Info or VBRI header | 1152 (one frame, 26.1 ms at 44.1 kHz) |
+| MP3 with no header frame | 0 |
+| WAV, FLAC, AIFF, Ogg | 0 (dub saw AIFF within 4 ms) |
+| MP4/M4A | 0 (no evidence either way) |
+
+Most likely to be wrong: MP3 with a header frame but no trusted LAME extension, and all MP4/M4A. `vectors/TRAKTOR-TIMING.md` is the click checklist; replace this section with the measured table once it has been run.

@@ -1,6 +1,6 @@
 //! `openanalysis validate <file...>` and `openanalysis hash <audio...>`
 
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 use openanalysis::{validate_bytes, Layout};
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -37,7 +37,6 @@ enum Command {
         files: Vec<String>,
     },
     /// Convert a DJ library between an app's format and an openanalysis document.
-    #[command(after_help = "Adapters: rekordbox-xml")]
     Convert {
         /// The app file, or a `.oa.json` document.
         input: PathBuf,
@@ -115,7 +114,12 @@ fn convert(o: openanalysis_convert::Options) -> ExitCode {
 }
 
 fn main() -> ExitCode {
-    let Cli { command } = Cli::parse();
+    let matches = <Cli as CommandFactory>::command()
+        .mut_subcommand("convert", |c| {
+            c.after_help(openanalysis_convert::adapters_help())
+        })
+        .get_matches();
+    let Cli { command } = Cli::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());
     let (files, layout, quiet) = match command {
         Command::Convert {
             input,

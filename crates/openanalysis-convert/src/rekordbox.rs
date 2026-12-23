@@ -1325,5 +1325,9 @@ fn write_xml(doc: &Document, output: &Path, ctx: &mut Ctx) -> Result<WriteOutcom
     out.push("</DJ_PLAYLISTS>".into());
     std::fs::write(output, out.join("\n") + "\n")
         .map_err(|e| format!("{}: {e}", output.display()))?;
-    Ok(WriteOutcome { written, skipped })
+    Ok(WriteOutcome {
+        written,
+        skipped,
+        approximated: Vec::new(),
+    })
 }

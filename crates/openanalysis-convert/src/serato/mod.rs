@@ -1070,7 +1070,11 @@ fn write_library(doc: &Document, output: &Path, ctx: &mut Ctx) -> Result<WriteOu
         }
         return Err(msg);
     }
-    Ok(WriteOutcome { written, skipped })
+    Ok(WriteOutcome {
+        written,
+        skipped,
+        approximated: Vec::new(),
+    })
 }
 
 fn db_row(t: &Track, info: &FileInfo, rel: &str) -> DbTrack {
