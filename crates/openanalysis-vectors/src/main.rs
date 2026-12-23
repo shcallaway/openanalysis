@@ -5,6 +5,8 @@
 //! * `oa-vectors measure <audio-file>`: symphonia measurement as JSON.
 //! * `oa-vectors measure-wav <wav-file>`: the same click detector on a 16-bit PCM WAV produced
 //!   by another decoder (ffmpeg, afconvert), so every decoder column uses one detector.
+//! * `oa-vectors decode <audio-file> <out.wav>`: symphonia decode (DJC's clock) as a mono
+//!   16-bit WAV, for comparing real files against another decoder.
 
 use serde_json::{json, Value};
 use std::path::Path;
@@ -177,6 +179,29 @@ fn measurement(decoder: &str, file: &Path, pcm: &Pcm) -> Value {
     })
 }
 
+/// Mono 16-bit PCM WAV writer (the `decode` output).
+fn write_wav(path: &Path, pcm: &Pcm) -> std::io::Result<()> {
+    let data = (pcm.mono.len() * 2) as u32;
+    let mut b = Vec::with_capacity(44 + data as usize);
+    b.extend_from_slice(b"RIFF");
+    b.extend_from_slice(&(36 + data).to_le_bytes());
+    b.extend_from_slice(b"WAVEfmt ");
+    b.extend_from_slice(&16u32.to_le_bytes());
+    b.extend_from_slice(&1u16.to_le_bytes());
+    b.extend_from_slice(&1u16.to_le_bytes());
+    b.extend_from_slice(&pcm.sample_rate.to_le_bytes());
+    b.extend_from_slice(&(pcm.sample_rate * 2).to_le_bytes());
+    b.extend_from_slice(&2u16.to_le_bytes());
+    b.extend_from_slice(&16u16.to_le_bytes());
+    b.extend_from_slice(b"data");
+    b.extend_from_slice(&data.to_le_bytes());
+    for s in &pcm.mono {
+        let v = (s.clamp(-1.0, 1.0) * 32767.0).round() as i16;
+        b.extend_from_slice(&v.to_le_bytes());
+    }
+    std::fs::write(path, b)
+}
+
 fn fail(msg: &str) -> ExitCode {
     eprintln!("{msg}");
     ExitCode::from(2)
@@ -288,6 +313,17 @@ fn main() -> ExitCode {
                 Err(e) => fail(&e),
             }
         }
-        _ => fail("usage: oa-vectors check [dir] | measure <audio> | measure-wav <decoder> <wav>"),
+        Some("decode") if args.len() == 3 => {
+            match decode_symphonia(Path::new(&args[1])) {
+                Ok(pcm) => match write_wav(Path::new(&args[2]), &pcm) {
+                    Ok(()) => ExitCode::SUCCESS,
+                    Err(e) => fail(&format!("write: {e}")),
+                },
+                Err(e) => fail(&e),
+            }
+        }
+        _ => fail(
+            "usage: oa-vectors check [dir] | measure <audio> | measure-wav <decoder> <wav> | decode <audio> <out.wav>",
+        ),
     }
 }
