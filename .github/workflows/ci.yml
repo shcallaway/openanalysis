@@ -45,6 +45,8 @@ jobs:
         run: scripts/smoke-convert-virtualdj.sh
       - name: Convert round trip (Mixxx library fixture)
         run: scripts/smoke-mixxx.sh
+      - name: XML safety (control characters in tags)
+        run: scripts/smoke-convert-xml-safe.sh
       - name: Rekordbox click vectors (within 1 ms)
         run: |
           if [ -f vectors/rekordbox-clicks.xml ]; then

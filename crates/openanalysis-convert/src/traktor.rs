@@ -22,6 +22,7 @@
 //! available, so every mapping below is the documented one, not one checked against the app.
 
 use crate::probe::{Ctx, FileInfo};
+use crate::rekordbox::esc;
 use crate::{ids, Adapter, Note, ReadOutcome, WriteOutcome};
 use openanalysis::{
     Analysis, Audio, Collection, Cue, CueKind, Document, Generator, Grid, GridMarker, Identity,
@@ -174,23 +175,6 @@ fn date_text(d: &str) -> Option<String> {
 fn parse_rating(s: &str) -> Option<Option<u8>> {
     let r: u32 = s.trim().parse().ok()?;
     Some((r > 0).then(|| ((r + 25) / 51).clamp(1, 5) as u8))
-}
-
-fn esc(s: &str) -> String {
-    let mut o = String::with_capacity(s.len());
-    for c in s.chars() {
-        match c {
-            '&' => o.push_str("&amp;"),
-            '<' => o.push_str("&lt;"),
-            '>' => o.push_str("&gt;"),
-            '"' => o.push_str("&quot;"),
-            '\n' => o.push_str("&#10;"),
-            '\r' => o.push_str("&#13;"),
-            '\t' => o.push_str("&#9;"),
-            c => o.push(c),
-        }
-    }
-    o
 }
 
 // ---- paths ----------------------------------------------------------------------------

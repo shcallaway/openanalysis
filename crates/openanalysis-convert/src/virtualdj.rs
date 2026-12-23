@@ -18,7 +18,8 @@
 
 use crate::probe::{Ctx, FileInfo, HeaderCase};
 use crate::rekordbox::{
-    esc, key_text, pair_text, parse_key, parse_pair, parse_year, pick, round, year_text, Attrs,
+    esc, key_text, pair_text, parse_key, parse_pair, parse_year, pick, round, xml_char_ok,
+    year_text, Attrs,
 };
 use crate::{ids, Adapter, Note, ReadOutcome, WriteOutcome};
 use openanalysis::{
@@ -68,7 +69,15 @@ fn parse_period(s: &str) -> Option<f64> {
 }
 
 fn period_text(bpm: &f64) -> Option<String> {
-    Some(format!("{:.6}", 60.0 / bpm))
+    // Twelve decimals, never fewer than six: a single tempo comes back exactly.
+    let s = format!("{:.12}", 60.0 / bpm);
+    let t = s.trim_end_matches('0');
+    let keep = t.find('.').map_or(t.len(), |d| d + 7);
+    Some(if t.len() < keep {
+        s[..keep].to_string()
+    } else {
+        t.to_string()
+    })
 }
 
 /// The first beat at or after 0 of the grid through `anchor` (a beat position, any beat).
@@ -565,11 +574,9 @@ fn read_text(path: &Path) -> Result<(String, usize), String> {
     let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let text = String::from_utf8_lossy(&bytes);
     let text = text.trim_start_matches('\u{feff}');
-    // XML 1.0 has no room for control characters; VirtualDJ writes them into some titles.
-    let clean: String = text
-        .chars()
-        .filter(|c| !c.is_control() || matches!(c, '\n' | '\r' | '\t'))
-        .collect();
+    // XML 1.0 has no room for most C0 control characters; drop only those (C1 controls such
+    // as the mojibake in real tags are legal XML and stay).
+    let clean: String = text.chars().filter(|c| xml_char_ok(*c)).collect();
     let removed = text.chars().count() - clean.chars().count();
     Ok((clean, removed))
 }
@@ -877,7 +884,10 @@ fn with_extras(
 }
 
 fn text_esc(s: &str) -> String {
-    s.replace('&', "&amp;")
+    s.chars()
+        .filter(|c| xml_char_ok(*c))
+        .collect::<String>()
+        .replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
 }
