@@ -1,13 +1,13 @@
 //! Timing-vector tool.
 //!
 //! * `oa-vectors check [vectors-dir]`: decode every vector with symphonia (gapless on, the way
-//!   DJC does) and compare the click positions with `expected.json`. A vector with a
+//!   Hypnosis does) and compare the click positions with `expected.json`. A vector with a
 //!   `grid_document` also has that sidecar's grid expanded (`openanalysis::grid::beats`) and
 //!   compared beat by beat with the clicks. Prints one count line.
 //! * `oa-vectors measure <audio-file>`: symphonia measurement as JSON.
 //! * `oa-vectors measure-wav <wav-file>`: the same click detector on a 16-bit PCM WAV produced
 //!   by another decoder (ffmpeg, afconvert), so every decoder column uses one detector.
-//! * `oa-vectors decode <audio-file> <out.wav>`: symphonia decode (DJC's clock) as a mono
+//! * `oa-vectors decode <audio-file> <out.wav>`: symphonia decode (Hypnosis's clock) as a mono
 //!   16-bit WAV, for comparing real files against another decoder.
 
 use serde_json::{json, Value};

@@ -2,7 +2,7 @@
   "format": "openanalysis",
   "version": "1.0",
   "generator": {
-    "name": "DJC",
+    "name": "Hypnosis",
     "version": "1.8.0"
   },
   "tracks": [
@@ -65,7 +65,7 @@
           "locked": true,
           "source": {
             "method": "user",
-            "app": "DJC",
+            "app": "Hypnosis",
             "at": "2026-12-01T18:02:11Z"
           }
         },
@@ -73,7 +73,7 @@
           "value": "A:minor",
           "source": {
             "method": "analyzer",
-            "app": "DJC",
+            "app": "Hypnosis",
             "app_version": "1.8.0"
           }
         },
@@ -81,7 +81,7 @@
           "value": 0.72,
           "source": {
             "method": "analyzer",
-            "app": "DJC"
+            "app": "Hypnosis"
           }
         },
         "phrases": {
@@ -109,7 +109,7 @@
           ],
           "source": {
             "method": "analyzer",
-            "app": "DJC"
+            "app": "Hypnosis"
           }
         },
         "waveform": {
@@ -123,7 +123,7 @@
           "data": "Mh4PSy0WZDwefUslllotr2k0yHg84YdD",
           "source": {
             "method": "analyzer",
-            "app": "DJC"
+            "app": "Hypnosis"
           }
         }
       },
@@ -173,7 +173,7 @@
         }
       ],
       "ext": {
-        "com.sherwoodcallaway.djc": {
+        "com.sherwoodcallaway.hypnosis": {
           "status": "keep"
         }
       }

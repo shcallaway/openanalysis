@@ -10,7 +10,7 @@ position in vectors/expected.json, in samples (and ms at the file's sample rate)
 offset means the decoder output puts the click later than gapless-v1 says.
 
 Decoders:
-  symphonia   target/debug/oa-vectors measure (symphonia 0.5.x, gapless on, as DJC decodes)
+  symphonia   target/debug/oa-vectors measure (symphonia 0.5.x, gapless on, as Hypnosis decodes)
   ffmpeg      ffmpeg -i f -f wav -acodec pcm_s16le (default gapless behaviour)
   coreaudio   afconvert -> 16-bit WAV, and AVAudioFile (AVFoundation) -> WAV, run over SSH on a
               Mac in a temp dir that is deleted afterwards. OA_MAC_SSH is the ssh command prefix
