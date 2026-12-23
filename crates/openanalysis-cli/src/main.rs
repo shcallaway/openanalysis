@@ -2,6 +2,7 @@
 
 use clap::{Parser, Subcommand, ValueEnum};
 use openanalysis::{validate_bytes, Layout};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 #[derive(Parser)]
@@ -34,6 +35,24 @@ enum Command {
         /// MP3, FLAC, WAV, AIFF or MP4/M4A files.
         #[arg(required = true)]
         files: Vec<String>,
+    },
+    /// Convert a DJ library between an app's format and an openanalysis document.
+    #[command(after_help = "Adapters: rekordbox-xml")]
+    Convert {
+        /// The app file, or a `.oa.json` document.
+        input: PathBuf,
+        /// Adapter for the input (needed unless it ends in `.oa.json`).
+        #[arg(long)]
+        from: Option<String>,
+        /// Adapter for the output (needed unless -o ends in `.oa.json`).
+        #[arg(long)]
+        to: Option<String>,
+        /// The only file written.
+        #[arg(short, long)]
+        output: PathBuf,
+        /// Reuse track and collection ids from an earlier document.
+        #[arg(long)]
+        ids_from: Option<PathBuf>,
     },
 }
 
@@ -82,9 +101,38 @@ fn hash(files: &[String]) -> ExitCode {
     }
 }
 
+fn convert(o: openanalysis_convert::Options) -> ExitCode {
+    let mut report = String::new();
+    let result = openanalysis_convert::run(&o, &mut report);
+    eprint!("{report}");
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
 fn main() -> ExitCode {
     let Cli { command } = Cli::parse();
     let (files, layout, quiet) = match command {
+        Command::Convert {
+            input,
+            from,
+            to,
+            output,
+            ids_from,
+        } => {
+            return convert(openanalysis_convert::Options {
+                input,
+                from,
+                to,
+                output,
+                ids_from,
+                audio_dir: None,
+            })
+        }
         Command::Validate {
             files,
             layout,

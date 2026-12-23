@@ -330,9 +330,95 @@ fn check(dir: &Path) -> ExitCode {
     }
 }
 
+/// Reads the Rekordbox click-vector export (`vectors/REKORDBOX-TIMING.md`) through the
+/// converter and checks that each memory cue lands within 1 ms of a known click on the
+/// `gapless-v1` timeline. Also prints the residual per file: assumed offset plus residual
+/// is the measured Rekordbox offset to record in `RESULTS.md`.
+fn rekordbox(xml: &Path, dir: &Path) -> ExitCode {
+    use openanalysis_convert::{adapter, rekordbox::offset_samples, Ctx};
+    let expected: Value = match std::fs::read_to_string(dir.join("expected.json"))
+        .map_err(|e| e.to_string())
+        .and_then(|s| serde_json::from_str(&s).map_err(|e| e.to_string()))
+    {
+        Ok(v) => v,
+        Err(e) => return fail(&format!("expected.json: {e}")),
+    };
+    let mut ctx = Ctx::new(Some(dir.to_path_buf()));
+    let out = match adapter("rekordbox-xml").map(|a| a.read(xml, &mut ctx)) {
+        Some(Ok(o)) => o,
+        Some(Err(e)) => return fail(&e),
+        None => return fail("no rekordbox-xml adapter"),
+    };
+    for s in &out.skipped {
+        println!("note        {}: {}", s.what, s.why);
+    }
+    let (mut ok, mut bad) = (0, 0);
+    for v in expected["vectors"].as_array().into_iter().flatten() {
+        let name = v["file"].as_str().unwrap_or("?");
+        if v["format"].as_str() == Some("ogg") {
+            println!("SKIP        {name}: Rekordbox does not import Opus");
+            continue;
+        }
+        let rate = v["sample_rate"].as_f64().unwrap_or(44100.0);
+        let clicks: Vec<f64> = v["spec_click_samples"]
+            .as_array()
+            .map(|a| a.iter().filter_map(Value::as_f64).collect())
+            .unwrap_or_default();
+        let track = out.doc.tracks.iter().find(|t| {
+            t.identity
+                .path_hints
+                .iter()
+                .flatten()
+                .any(|p| Path::new(p).file_name().and_then(|f| f.to_str()) == Some(name))
+        });
+        let Some(track) = track else {
+            bad += 1;
+            println!("FAIL        {name}: not in the XML");
+            continue;
+        };
+        let info = ctx.info(Path::new(&track.identity.path_hints.as_ref().unwrap()[0]));
+        let assumed = info.as_ref().map_or(0, |i| offset_samples(i.case));
+        let cues = track.cues.as_deref().unwrap_or(&[]);
+        let mut worst: Option<f64> = None;
+        for c in cues {
+            let got = c.time * rate;
+            if let Some(d) = clicks
+                .iter()
+                .map(|w| got - w)
+                .min_by(|a, b| a.abs().total_cmp(&b.abs()))
+            {
+                worst = Some(worst.map_or(d, |w: f64| if d.abs() > w.abs() { d } else { w }));
+            }
+        }
+        match worst {
+            Some(d) if d.abs() <= rate / 1000.0 => {
+                ok += 1;
+                println!("MATCH       {name}: {:+.1} samples ({:+.2} ms) from the click; assumed offset {assumed}, measured {:.0}", d, d * 1000.0 / rate, assumed as f64 + d);
+            }
+            Some(d) => {
+                bad += 1;
+                println!("FAIL        {name}: {:+.1} samples ({:+.2} ms) from the click; assumed offset {assumed}, measured {:.0}", d, d * 1000.0 / rate, assumed as f64 + d);
+            }
+            None => {
+                bad += 1;
+                println!("FAIL        {name}: no cue in the XML");
+            }
+        }
+    }
+    println!("rekordbox clicks: {ok} within 1 ms, {bad} failed");
+    if bad == 0 && ok > 0 {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
+        Some("rekordbox") if args.len() >= 2 => {
+            rekordbox(Path::new(&args[1]), Path::new(args.get(2).map_or("vectors", String::as_str)))
+        }
         Some("check") => check(Path::new(args.get(1).map_or("vectors", String::as_str))),
         Some("measure") if args.len() == 2 => {
             let p = Path::new(&args[1]);
@@ -371,7 +457,7 @@ fn main() -> ExitCode {
             }
         }
         _ => fail(
-            "usage: oa-vectors check [dir] | measure <audio> | measure-wav <decoder> <wav> | decode <audio> <out.wav>",
+            "usage: oa-vectors check [dir] | rekordbox <xml> [dir] | measure <audio> | measure-wav <decoder> <wav> | decode <audio> <out.wav>",
         ),
     }
 }

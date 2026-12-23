@@ -35,5 +35,14 @@ jobs:
         run: scripts/smoke.sh
       - name: Timing vectors (symphonia vs expected.json)
         run: cargo run -q -p openanalysis-vectors -- check vectors
+      - name: Convert round trip (Rekordbox XML fixture)
+        run: scripts/smoke-convert.sh
+      - name: Rekordbox click vectors (within 1 ms)
+        run: |
+          if [ -f vectors/rekordbox-clicks.xml ]; then
+            cargo run -q -p openanalysis-vectors -- rekordbox vectors/rekordbox-clicks.xml vectors
+          else
+            echo "vectors/rekordbox-clicks.xml not measured yet; skipped"
+          fi
       - name: Smoke run of audio_sha256
         run: scripts/smoke-hash.sh
