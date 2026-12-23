@@ -74,6 +74,47 @@ fn parse_version(v: &str) -> Option<(u32, u32)> {
     Some((major.parse().ok()?, minor.parse().ok()?))
 }
 
+/// Upper bound on the decompressed size of a gzip document (zip-bomb guard).
+pub const MAX_DECOMPRESSED_BYTES: u64 = 256 * 1024 * 1024;
+
+/// Gzip magic bytes (RFC 1952).
+const GZIP_MAGIC: [u8; 2] = [0x1f, 0x8b];
+
+/// Decode the raw bytes of a document file into JSON text.
+///
+/// Gzip is detected by its magic bytes, never by the file name, so `.oa.json.gz`,
+/// a renamed file and standard input all work. Anything else must be UTF-8 text.
+pub fn decode_bytes(bytes: &[u8]) -> Result<String, String> {
+    use std::io::Read;
+    if bytes.starts_with(&GZIP_MAGIC) {
+        let mut out = Vec::new();
+        let mut reader = flate2::read::MultiGzDecoder::new(bytes).take(MAX_DECOMPRESSED_BYTES + 1);
+        reader
+            .read_to_end(&mut out)
+            .map_err(|e| format!("invalid gzip data: {e}"))?;
+        if out.len() as u64 > MAX_DECOMPRESSED_BYTES {
+            return Err(format!(
+                "gzip data expands beyond {MAX_DECOMPRESSED_BYTES} bytes"
+            ));
+        }
+        String::from_utf8(out).map_err(|e| format!("gzip content is not UTF-8: {e}"))
+    } else {
+        String::from_utf8(bytes.to_vec()).map_err(|e| format!("file is not UTF-8: {e}"))
+    }
+}
+
+/// Validate a document given as raw file bytes (plain JSON or gzip).
+pub fn validate_bytes(bytes: &[u8], layout: Layout) -> Report {
+    match decode_bytes(bytes) {
+        Ok(text) => validate_str(&text, layout),
+        Err(message) => {
+            let mut report = Report::default();
+            report.error("", message);
+            report
+        }
+    }
+}
+
 /// Validate a document given as JSON text.
 pub fn validate_str(text: &str, layout: Layout) -> Report {
     let mut report = Report::default();

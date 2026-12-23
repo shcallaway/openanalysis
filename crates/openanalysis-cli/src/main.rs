@@ -1,7 +1,7 @@
 //! `openanalysis validate <file...>` and `openanalysis hash <audio...>`
 
 use clap::{Parser, Subcommand, ValueEnum};
-use openanalysis::{validate_str, Layout};
+use openanalysis::{validate_bytes, Layout};
 use std::process::ExitCode;
 
 #[derive(Parser)]
@@ -19,7 +19,7 @@ struct Cli {
 enum Command {
     /// Check documents against the JSON Schema and the semantic rules of the spec.
     Validate {
-        /// Documents to check (`-` reads standard input).
+        /// Documents to check (`-` reads standard input). Plain JSON or gzip (detected by magic bytes).
         #[arg(required = true)]
         files: Vec<String>,
         /// Layout to validate against.
@@ -54,11 +54,13 @@ impl From<LayoutArg> for Layout {
     }
 }
 
-fn read(path: &str) -> std::io::Result<String> {
+fn read(path: &str) -> std::io::Result<Vec<u8>> {
     if path == "-" {
-        std::io::read_to_string(std::io::stdin())
+        let mut buf = Vec::new();
+        std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf)?;
+        Ok(buf)
     } else {
-        std::fs::read_to_string(path)
+        std::fs::read(path)
     }
 }
 
@@ -92,7 +94,7 @@ fn main() -> ExitCode {
     };
     let mut failed = 0usize;
     for path in &files {
-        let text = match read(path) {
+        let bytes = match read(path) {
             Ok(t) => t,
             Err(e) => {
                 println!("FAIL {path}\n  cannot read file: {e}");
@@ -100,7 +102,7 @@ fn main() -> ExitCode {
                 continue;
             }
         };
-        let report = validate_str(&text, layout.into());
+        let report = validate_bytes(&bytes, layout.into());
         if report.is_valid() {
             if !quiet {
                 println!("OK   {path}");
