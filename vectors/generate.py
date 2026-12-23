@@ -19,7 +19,7 @@ import subprocess
 import sys
 import tempfile
 import wave
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import NamedTuple
 
@@ -31,6 +31,11 @@ BOX_HEADER = 8
 STEREO = 2
 MOOV_FIRST = "expected moov after mdat"
 LAME_EXT = 36
+SYNC_BYTE = 0xFF
+SYNC_MASK = 0xE0
+NO_XING = "no Xing/Info frame"
+NO_LAME_AFTER_XING = "expected a LAME extension after the Xing fields"
+NO_LAME = "no LAME extension"
 LAME_CRC_AT = 34
 LAME_LOWPASS_AT = 10
 # Tempo-change vector: 6 beats at 120 BPM from 0.25 s, then 150 BPM from 3.25 s (meter 3).
@@ -167,33 +172,37 @@ def strip_lame_fields(src: Path, dst: Path) -> None:
     if buf[:3] == b"ID3":
         size = (buf[6] << 21) | (buf[7] << 14) | (buf[8] << 7) | buf[9]
         i = 10 + size
-    while not (buf[i] == 0xFF and buf[i + 1] & 0xE0 == 0xE0):
+    while not (buf[i] == SYNC_BYTE and buf[i + 1] & SYNC_MASK == SYNC_MASK):
         i += 1
     for tag in (b"Xing", b"Info"):
         at = buf.find(tag, i, i + 64)
         if at >= 0:
             break
     else:
-        raise ValueError("no Xing/Info frame")
+        raise ValueError(NO_XING)
     flags = struct.unpack_from(">I", buf, at + 4)[0]
     pos = at + 8
     for bit, n in ((1, 4), (2, 4), (4, 100), (8, 4)):
         if flags & bit:
             pos += n
     if buf[pos : pos + 4] not in (b"LAME", b"Lavf", b"Lavc"):
-        raise ValueError("expected a LAME extension after the Xing fields")
+        raise ValueError(NO_LAME_AFTER_XING)
     buf[pos : pos + LAME_EXT] = bytes(LAME_EXT)
     _ = dst.write_bytes(buf)
 
 
-def with_mp3_itunsmpb(src: Path, dst: Path, priming: int, padding: int, total: int) -> None:
+def with_mp3_itunsmpb(
+    src: Path, dst: Path, priming: int, padding: int, total: int
+) -> None:
     """Prefix an ID3v2.3 tag whose COMM frame carries iTunSMPB, as iTunes writes it."""
     zeros = " 00000000" * 8
     text = f" 00000000 {priming:08X} {padding:08X} {total:016X}{zeros}"
     body = b"\0" + b"eng" + b"iTunSMPB\0" + text.encode()
     frame = b"COMM" + struct.pack(">IH", len(body), 0) + body
     size = len(frame)
-    syncsafe = bytes([(size >> 21) & 0x7F, (size >> 14) & 0x7F, (size >> 7) & 0x7F, size & 0x7F])
+    syncsafe = bytes(
+        [(size >> 21) & 0x7F, (size >> 14) & 0x7F, (size >> 7) & 0x7F, size & 0x7F]
+    )
     _ = dst.write_bytes(b"ID3\x03\x00\x00" + syncsafe + frame + src.read_bytes())
 
 
@@ -210,11 +219,11 @@ def lame_crc(buf: bytes | bytearray, frame: int, ext: int) -> int:
 def lame_ext_at(buf: bytes | bytearray) -> tuple[int, int]:
     """(first frame offset, LAME extension offset) of a LAME-encoded file with no ID3v2."""
     frame = 0
-    while not (buf[frame] == 0xFF and buf[frame + 1] & 0xE0 == 0xE0):
+    while not (buf[frame] == SYNC_BYTE and buf[frame + 1] & SYNC_MASK == SYNC_MASK):
         frame += 1
     ext = buf.find(b"LAME", frame, frame + 400)
     if ext < 0:
-        raise ValueError("no LAME extension")
+        raise ValueError(NO_LAME)
     return frame, ext
 
 
@@ -247,7 +256,9 @@ def decoded_frames(path: Path) -> int:
             return w.getnframes()
 
 
-def write_beat_source(path: Path, rate: int, beats_s: list[float], seconds: float) -> Source:
+def write_beat_source(
+    path: Path, rate: int, beats_s: list[float], seconds: float
+) -> Source:
     """Like write_source, with one click per beat time."""
     n = round(seconds * rate)
     pcm = [0.0] * n
@@ -289,6 +300,186 @@ def expected(
     }
     d.update(extra)
     return d
+
+
+def added_vectors(
+    tmp: Path, src44: Path, s44: Source, put: Callable[[str], Path]
+) -> list[dict[str, object]]:
+    """Vectors added in the P4 review: AIFF, MP3 signalling variants, AAC with both signals,
+    and the tempo-change grid."""
+    c44, n44 = s44.clicks, s44.n
+    out: list[dict[str, object]] = []
+    # AIFF (big-endian PCM): no trimming, like WAV.
+    run(
+        "ffmpeg",
+        "-y",
+        "-loglevel",
+        "error",
+        "-i",
+        src44,
+        "-c:a",
+        "pcm_s16be",
+        put("click-44k.aiff"),
+    )
+    out.append(expected("click-44k.aiff", "aiff", s44, c44, n44, "No trimming.", 2))
+
+    # VBR MP3 whose Xing frame has no LAME extension: nothing signals the 576 delay.
+    vbr = tmp / "vbr.mp3"
+    run("lame", "--quiet", "-V", "2", src44, vbr)
+    strip_lame_fields(vbr, put("click-xing-no-lame.mp3"))
+    out.append(
+        expected(
+            "click-xing-no-lame.mp3",
+            "mp3",
+            s44,
+            [c + 576 for c in c44],
+            None,
+            (
+                "Xing frame (frames, bytes, TOC) with the LAME extension blanked: no delay is "
+                + "signalled, so like the headerless file only the 529 decoder delay is removed; "
+                + "the Xing frame itself is not audio and produces no samples."
+            ),
+            48,
+            encoder_delay_unsignalled=576,
+        )
+    )
+
+    # LAME extension with a mixed-case encoder string (`Lame3.101`) and a valid tag CRC, as
+    # re-tagged files in the wild carry it (`Lame3.100`).
+    lame_mixed_case(HERE / "click-lame-header.mp3", put("click-lame-mixedcase.mp3"))
+    out.append(
+        expected(
+            "click-lame-mixedcase.mp3",
+            "mp3",
+            s44,
+            c44,
+            None,
+            (
+                "LAME extension whose encoder string reads `Lame`, tag CRC valid: the delay "
+                + "field counts, so 576 + 529 are removed as with the LAME header vector."
+            ),
+            48,
+            encoder_delay=576,
+        )
+    )
+    # LAME extension intact except one byte, so the tag CRC fails. The encoder string still
+    # reads LAME, so the extension is trusted anyway (CoreAudio and ffmpeg do; symphonia not).
+    lame_bad_crc(HERE / "click-lame-header.mp3", put("click-lame-badcrc.mp3"))
+    out.append(
+        expected(
+            "click-lame-badcrc.mp3",
+            "mp3",
+            s44,
+            c44,
+            None,
+            (
+                "LAME extension with a failing tag CRC but the `LAME` encoder string: trusted, "
+                + "so 576 + 529 are removed."
+            ),
+            48,
+            encoder_delay=576,
+        )
+    )
+
+    # ffmpeg's own MP3 muxer: Info frame + LAME-layout extension with encoder string `Lavc`.
+    run(
+        "ffmpeg",
+        "-y",
+        "-loglevel",
+        "error",
+        "-i",
+        src44,
+        "-c:a",
+        "libmp3lame",
+        "-b:a",
+        "192k",
+        "-map_metadata",
+        "-1",
+        "-id3v2_version",
+        "0",
+        "-write_id3v1",
+        "0",
+        put("click-lavc.mp3"),
+    )
+    out.append(
+        expected(
+            "click-lavc.mp3",
+            "mp3",
+            s44,
+            c44,
+            None,
+            "ffmpeg-written Info frame, encoder string `Lavc`: trusted; signalled delay + 529 removed.",
+            48,
+            encoder_delay=576,
+        )
+    )
+
+    # No Xing frame, but an iTunes-style iTunSMPB comment in ID3v2 (priming = the 576 delay).
+    raw = HERE / "click-no-header.mp3"
+    frames = decoded_frames(raw)
+    with_mp3_itunsmpb(
+        raw, put("click-itunsmpb.mp3"), 576, frames - 576 - 529 - n44, n44
+    )
+    out.append(
+        expected(
+            "click-itunsmpb.mp3",
+            "mp3",
+            s44,
+            c44,
+            n44,
+            (
+                "Headerless stream with an ID3v2 COMM iTunSMPB (priming 576, valid length): "
+                + "priming + 529 removed, length from iTunSMPB."
+            ),
+            48,
+            encoder_delay=576,
+        )
+    )
+
+    # Edit list and iTunSMPB both present and disagreeing: the committed edit-list file
+    # (media_time 1024) plus an iTunSMPB atom that claims Apple's 2112 priming.
+    both = bytearray((HERE / "click-aac-editlist.m4a").read_bytes())
+    wrong = 2112
+    add_itunsmpb(both, wrong, ((n44 + wrong + 1023) // 1024) * 1024 - n44 - wrong, n44)
+    _ = put("click-aac-editlist-itunsmpb.m4a").write_bytes(both)
+    out.append(
+        expected(
+            "click-aac-editlist-itunsmpb.m4a",
+            "mp4",
+            s44,
+            c44,
+            n44,
+            (
+                "Edit list (media_time 1024, the true priming) and an iTunSMPB atom claiming 2112 "
+                + "disagree; gapless-v1 takes the edit list."
+            ),
+            48,
+            priming=1024,
+            itunsmpb_priming_claimed=wrong,
+        )
+    )
+
+    # Tempo change: clicks on every beat of a two-marker grid (see the sidecar next to it).
+    srct = tmp / "tempo.wav"
+    st = write_beat_source(srct, 44100, TEMPO_BEATS, TEMPO_SECONDS)
+    run("flac", "-s", "-f", "-o", put("click-tempo-change.flac"), srct)
+    out.append(
+        expected(
+            "click-tempo-change.flac",
+            "flac",
+            st,
+            st.clicks,
+            st.n,
+            (
+                "A click on every beat of the grid in click-tempo-change.flac.oa.json: 120 BPM "
+                + "from 0.25 s for 6 beats, then 150 BPM from 3.25 s in 3/4. "
+                + "oa-vectors check expands the grid and compares it with the clicks."
+            ),
+            2,
+        )
+    )
+    out[-1]["grid_document"] = "click-tempo-change.flac.oa.json"
+    return out
 
 
 def main(only: set[str]) -> None:
@@ -400,149 +591,7 @@ def main(only: set[str]) -> None:
             )
         )
 
-        # AIFF (big-endian PCM): no trimming, like WAV.
-        run("ffmpeg", "-y", "-loglevel", "error", "-i", src44, "-c:a", "pcm_s16be", put("click-44k.aiff"))
-        out.append(expected("click-44k.aiff", "aiff", s44, c44, n44, "No trimming.", 2))
-
-        # VBR MP3 whose Xing frame has no LAME extension: nothing signals the 576 delay.
-        vbr = tmp / "vbr.mp3"
-        run("lame", "--quiet", "-V", "2", src44, vbr)
-        strip_lame_fields(vbr, put("click-xing-no-lame.mp3"))
-        out.append(
-            expected(
-                "click-xing-no-lame.mp3",
-                "mp3",
-                s44,
-                [c + 576 for c in c44],
-                None,
-                (
-                    "Xing frame (frames, bytes, TOC) with the LAME extension blanked: no delay is "
-                    + "signalled, so like the headerless file only the 529 decoder delay is removed; "
-                    + "the Xing frame itself is not audio and produces no samples."
-                ),
-                48,
-                encoder_delay_unsignalled=576,
-            )
-        )
-
-        # LAME extension with a mixed-case encoder string (`Lame3.101`) and a valid tag CRC, as
-        # re-tagged files in the wild carry it (`Lame3.100`).
-        lame_mixed_case(HERE / "click-lame-header.mp3", put("click-lame-mixedcase.mp3"))
-        out.append(
-            expected(
-                "click-lame-mixedcase.mp3",
-                "mp3",
-                s44,
-                c44,
-                None,
-                (
-                    "LAME extension whose encoder string reads `Lame`, tag CRC valid: the delay "
-                    + "field counts, so 576 + 529 are removed as with the LAME header vector."
-                ),
-                48,
-                encoder_delay=576,
-            )
-        )
-        # LAME extension intact except one byte, so the tag CRC fails. The encoder string still
-        # reads LAME, so the extension is trusted anyway (CoreAudio and ffmpeg do; symphonia not).
-        lame_bad_crc(HERE / "click-lame-header.mp3", put("click-lame-badcrc.mp3"))
-        out.append(
-            expected(
-                "click-lame-badcrc.mp3",
-                "mp3",
-                s44,
-                c44,
-                None,
-                (
-                    "LAME extension with a failing tag CRC but the `LAME` encoder string: trusted, "
-                    + "so 576 + 529 are removed."
-                ),
-                48,
-                encoder_delay=576,
-            )
-        )
-
-        # ffmpeg's own MP3 muxer: Info frame + LAME-layout extension with encoder string `Lavc`.
-        run(
-            "ffmpeg", "-y", "-loglevel", "error", "-i", src44, "-c:a", "libmp3lame", "-b:a", "192k",
-            "-map_metadata", "-1", "-id3v2_version", "0", "-write_id3v1", "0", put("click-lavc.mp3"),
-        )
-        out.append(
-            expected(
-                "click-lavc.mp3",
-                "mp3",
-                s44,
-                c44,
-                None,
-                "ffmpeg-written Info frame, encoder string `Lavc`: trusted; signalled delay + 529 removed.",
-                48,
-                encoder_delay=576,
-            )
-        )
-
-        # No Xing frame, but an iTunes-style iTunSMPB comment in ID3v2 (priming = the 576 delay).
-        raw = HERE / "click-no-header.mp3"
-        frames = decoded_frames(raw)
-        with_mp3_itunsmpb(raw, put("click-itunsmpb.mp3"), 576, frames - 576 - 529 - n44, n44)
-        out.append(
-            expected(
-                "click-itunsmpb.mp3",
-                "mp3",
-                s44,
-                c44,
-                n44,
-                (
-                    "Headerless stream with an ID3v2 COMM iTunSMPB (priming 576, valid length): "
-                    + "priming + 529 removed, length from iTunSMPB."
-                ),
-                48,
-                encoder_delay=576,
-            )
-        )
-
-        # Edit list and iTunSMPB both present and disagreeing: the committed edit-list file
-        # (media_time 1024) plus an iTunSMPB atom that claims Apple's 2112 priming.
-        both = bytearray((HERE / "click-aac-editlist.m4a").read_bytes())
-        wrong = 2112
-        add_itunsmpb(both, wrong, ((n44 + wrong + 1023) // 1024) * 1024 - n44 - wrong, n44)
-        _ = put("click-aac-editlist-itunsmpb.m4a").write_bytes(both)
-        out.append(
-            expected(
-                "click-aac-editlist-itunsmpb.m4a",
-                "mp4",
-                s44,
-                c44,
-                n44,
-                (
-                    "Edit list (media_time 1024, the true priming) and an iTunSMPB atom claiming 2112 "
-                    + "disagree; gapless-v1 takes the edit list."
-                ),
-                48,
-                priming=1024,
-                itunsmpb_priming_claimed=wrong,
-            )
-        )
-
-        # Tempo change: clicks on every beat of a two-marker grid (see the sidecar next to it).
-        srct = tmp / "tempo.wav"
-        st = write_beat_source(srct, 44100, TEMPO_BEATS, TEMPO_SECONDS)
-        run("flac", "-s", "-f", "-o", put("click-tempo-change.flac"), srct)
-        out.append(
-            expected(
-                "click-tempo-change.flac",
-                "flac",
-                st,
-                st.clicks,
-                st.n,
-                (
-                    "A click on every beat of the grid in click-tempo-change.flac.oa.json: 120 BPM "
-                    + "from 0.25 s for 6 beats, then 150 BPM from 3.25 s in 3/4. "
-                    + "oa-vectors check expands the grid and compares it with the clicks."
-                ),
-                2,
-            )
-        )
-        out[-1]["grid_document"] = "click-tempo-change.flac.oa.json"
+        out += added_vectors(tmp, src44, s44, put)
 
         # Made on macOS 26.2, not regenerated here: afconvert -f m4af -d aac -b 128000 click-44k.wav
         # (Apple encoder: priming 2112, remainder 824, iTunSMPB atom, no edit list).

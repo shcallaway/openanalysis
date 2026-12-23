@@ -2,10 +2,12 @@
 //! rewriting ID3, Vorbis comment, RIFF `LIST` or MP4 `ilst` tags never changes it.
 //!
 //! Per container (detected from the file's bytes, never from its extension):
-//! - MP3: from the first MPEG frame after any ID3v2 tag(s), up to but not including
-//!   any trailing ID3v1, APEv2 or Lyrics3 tag.
+//! - MP3: from the first valid MPEG frame header after any ID3v2 tag(s) and padding (a
+//!   Xing/Info/VBRI frame included), up to but not including any trailing ID3v1, APEv2 or
+//!   Lyrics3 tag.
 //! - FLAC: the bytes after the last metadata block.
-//! - WAV: the `data` chunk payload. AIFF: the `SSND` payload after its 8-byte header.
+//! - WAV: the `data` chunk payload. AIFF/AIFF-C: every `SSND` byte after its 8-byte header
+//!   (offset and block size), whatever the `offset` field says.
 //! - MP4/M4A: the samples of the first audio track (see [`hash_mp4`]).
 
 use sha2::{Digest, Sha256};
@@ -329,11 +331,9 @@ fn find<'a>(v: &'a [BoxHdr], kind: &[u8; 4]) -> Option<&'a BoxHdr> {
     v.iter().find(|b| &b.kind == kind)
 }
 
-/// MP4/M4A: the spec text says "the `mdat` box payloads in file order", but `mdat` can
-/// also hold non-audio samples (video, cover art tracks, timed text). This hashes the
-/// samples of the FIRST AUDIO TRACK instead, in sample-table order. For an audio-only
-/// file whose samples are packed in file order this equals the concatenated `mdat`
-/// payloads. Fragmented MP4 (`moof`) is not supported.
+/// MP4/M4A (spec section 3.2): the samples of the first audio track (`soun`, in `trak`
+/// order), in sample-table order. Other tracks and other `mdat` bytes are not hashed.
+/// Fragmented MP4 (`moof`) is not covered: the spec has writers omit `audio_sha256`.
 fn hash_mp4(f: &mut File, len: u64, h: &mut Sha256) -> Result<()> {
     let top = children(f, 0, len)?;
     let moov =

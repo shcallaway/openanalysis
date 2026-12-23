@@ -16,8 +16,8 @@ The JSON Schemas in `schema/` are the machine-readable definition of the structu
    - `version` (REQUIRED): `"MAJOR.MINOR"` of this specification, for example `"1.0"`. See `VERSIONING.md`.
    - `tracks` (REQUIRED): array of track objects (section 3); it MAY be empty in the library layout.
    - `generator`: `{name, version}` of the tool that wrote the document.
-   - `created`: RFC 3339 timestamp.
-   - `tags`: registry of `{name, color}` for tags used in `metadata.tags`.
+   - `created`: RFC 3339 timestamp of when this document was written.
+   - `tags`: registry of `{name, color, ext}` for tags used in `metadata.tags`. Names are unique and are the key that `metadata.tags` refers to; renaming a tag rewrites its references. An app's own tag id goes in the tag's `ext`.
    - `collections`: the collection tree (section 12).
    - `ext`: extension blocks (section 13).
    - `$schema`: a string; ignored by readers.
@@ -25,14 +25,15 @@ The JSON Schemas in `schema/` are the machine-readable definition of the structu
    - **Sidecar:** exactly one track and no `collections`, stored next to the audio file as `<audio file name>.oa.json` (for example `Drop.mp3.oa.json`). Schema: `schema/track.schema.json`.
    - **Library:** any number of tracks and an optional collection tree, in any file whose name ends in `.oa.json`. Writers MAY gzip it (`.oa.json.gz`). Schema: `schema/library.schema.json`.
 4. Every layout validates against `schema/document.schema.json`.
-5. **Combining documents.** Readers key tracks by `id`. When two documents carry the same `id`, the track with the later `updated` timestamp wins. A track without `updated` loses against one that has it.
-6. **Formatting.** Writers SHOULD pretty-print with a 2-space indent and the key order used in the examples so that diffs stay small. To hash a document, hash its RFC 8785 canonical form, never the raw bytes.
-7. **Size.** About 2 KB per track without a waveform and about 6 KB with one.
+5. **Combining documents.** Readers key tracks by `id`. When two documents carry the same `id`, the track with the later `updated` timestamp wins as a whole. A track without `updated` loses against one that has it. A **stub track** (only `id`, `identity` and optionally `ext`) never replaces a fuller track with the same `id`, whatever its timestamps. This is a file-level default for readers with no better information; an app that keeps its own finer-grained history (for example per-field sync) MAY merge more finely.
+6. **Library file over sidecars.** A library file MAY list a track as a stub so that its collections can reference it while the track's data lives in its sidecar. Readers combine the two by `id` (rule 5).
+7. **Formatting.** Writers SHOULD pretty-print with a 2-space indent and the key order used in the examples so that diffs stay small. To hash a document, hash its RFC 8785 canonical form, never the raw bytes.
+8. **Size.** About 2 KB per track without a waveform and about 6 KB with one.
 
 ## 2. Value types
 
 - **Seconds:** a JSON number, 0 or greater, on the track's timeline (section 4).
-- **Timestamp:** RFC 3339 date-time string.
+- **Timestamp:** RFC 3339 date-time string. A writer that knows only the date writes `T00:00:00Z`.
 - **UUID:** lowercase, hyphenated (RFC 9562). Writers SHOULD use version 7.
 - **SHA-256:** 64 lowercase hexadecimal characters.
 - **Colour:** sRGB as lowercase `#rrggbb` (CSS Color 4 hex). Core data has no palette indexes; a vendor palette index goes in `ext`. Readers snap colours to their own palette, for example by nearest colour.
@@ -41,30 +42,38 @@ The JSON Schemas in `schema/` are the machine-readable definition of the structu
 
 A track object has `id` and `identity` (REQUIRED) and optionally `updated`, `audio`, `metadata`, `analysis`, `cues` and `ext`.
 
+`updated` is when the track's data last changed: any value in the track object, `ext` included. It is not when the file was written. A writer that writes a track again without changing it MUST keep its `updated` value, so that re-exporting is byte-stable and combining (section 1, item 5) keeps working.
+
 If `analysis` or `cues` is present, `audio` MUST be present, because every position needs a named timeline.
 
 ### 3.1 `id`
 
-A UUID minted once by the first writer and never changed. It identifies the **library entry**, not the audio, so that collections can point at it and re-imports update instead of duplicating. A hash MUST NOT be used as the `id`, because a re-encode or tag fix would orphan every reference.
+A UUID minted once by the first writer and never changed. It identifies the **library entry**, not the audio, so that collections can point at it and re-imports update instead of duplicating. The `id` MUST NOT be re-derived from the audio or the file (a hash used as the `id`), because a re-encode or tag fix would orphan every reference. A UUID derived once from a hash (for example version 5) and then stored and kept is a minted `id`, not a hash.
+
+Two library entries can hold the same audio (a duplicate file, or the same file with other tags), so the same `audio_sha256` can belong to several tracks. The `id` says which one a document means.
 
 ### 3.2 `identity`
 
-At least one of `audio_sha256` and `file_sha256` MUST be present. Other fields: `size_bytes`, `chromaprint` (`{version, fingerprint, duration}` in AcoustID's format), `isrc`, `musicbrainz_recording_id`, and `path_hints[]` (hints only).
+At least one of `audio_sha256` and `file_sha256` MUST be present. Other fields: `size_bytes` (of the file when the document was written), `chromaprint`, `isrc`, `musicbrainz_recording_id`, and `path_hints[]` (hints only).
+
+`chromaprint` is `{version, fingerprint, duration}` as `fpcalc` prints it and AcoustID accepts it: `fingerprint` is the compressed, URL-safe base64 string (not the raw integer array), `version` the Chromaprint algorithm number and `duration` whole seconds.
 
 - `audio_sha256` is the SHA-256 of the audio stream only, so tag edits do not change it. Per container:
-  - MP3: bytes from the first MPEG frame after any ID3v2 tag up to, not including, any trailing ID3v1, APEv2 or Lyrics3 tag.
+  - MP3: bytes from the first valid MPEG audio frame header after any ID3v2 tags (skipping padding between them) up to, not including, any trailing ID3v1, APEv2 or Lyrics3 tags. A Xing, Info or VBRI frame is the first frame and is included.
   - FLAC: bytes after the last metadata block.
-  - WAV: the `data` chunk payload. AIFF: the `SSND` payload after its 8-byte header.
-  - MP4/M4A: the `mdat` box payloads in file order.
+  - WAV: the `data` chunk payload.
+  - AIFF and AIFF-C: the `SSND` chunk payload after its 8-byte header (offset and block size), every remaining byte, whatever the `offset` field says.
+  - MP4/M4A: the samples of the first audio track (`hdlr` type `soun`, in `trak` order), concatenated in sample-table order (`stsz`, `stsc`, `stco`/`co64`). Other tracks and any other bytes in `mdat` are not hashed. Fragmented MP4 (`moof`) is not covered: writers omit `audio_sha256` for it.
   - Other containers: writers MUST omit `audio_sha256` and rely on `file_sha256`.
-- `file_sha256` is the SHA-256 of the whole file as it was when the document was written.
+- `file_sha256` is the SHA-256 of the whole file as it was when the document was written. A writer that rewrites a document after the file changed (its own tag edits included) MUST recompute `file_sha256` or omit it; a stale value would match nothing.
 
-**Matching rules for readers:**
+**Matching rules for readers,** in order:
 
-1. Equal `audio_sha256` or `file_sha256`: the same audio. Apply everything.
-2. A Chromaprint match with durations within 1 s: the same recording, possibly another encoding. Readers MUST NOT apply time positions silently. They MAY apply them after an alignment check or with the user's confirmation.
-3. Equal ISRC or MusicBrainz id: the same song, possibly another master. Apply metadata only.
-4. `path_hints` are only for finding candidate files and are never sufficient on their own.
+1. Equal `id`: the same library entry. If the hashes also match, apply everything; if they differ, the file was re-encoded or replaced, so treat it like rule 3.
+2. Equal `audio_sha256` or `file_sha256`: the same audio. Apply everything. If the hash matches more than one track in the reader's library, the match is ambiguous: readers MUST NOT pick one silently.
+3. A Chromaprint match with durations within 1 s: the same recording, possibly another encoding. Readers MUST NOT apply time positions silently. They MAY apply them after an alignment check or with the user's confirmation.
+4. Equal ISRC or MusicBrainz id: the same song, possibly another master. Apply metadata only.
+5. `path_hints` are only for finding candidate files and are never sufficient on their own.
 
 ## 4. Timeline
 
@@ -72,12 +81,24 @@ Every position is a number of **seconds** on the timeline named by `audio.timeli
 
 `audio` has `timeline` (REQUIRED) and optionally `container` (`mp3`, `flac`, `wav`, `aiff`, `mp4`, `ogg`, `other`), `sample_rate`, `channels` and `duration` (seconds, on the same timeline).
 
-**`gapless-v1`:** t = 0 is the first sample that a gapless decoder outputs after removing the codec priming (encoder and decoder delay) that the file signals. Trailing padding is not counted in `duration`.
+**`gapless-v1`:** t = 0 is the first sample that a gapless decoder outputs after removing the codec priming (encoder delay and decoder delay) that the file signals. Trailing padding is not part of the timeline. Metadata frames (an MP3 Xing, Info or VBRI frame) produce no samples. A frame that fails to decode still occupies its full length on the timeline; a decoder that drops it moves every later position.
 
-- MP3: remove the encoder delay from the LAME/Xing tag plus the standard decoder delay of 529 samples. With no LAME tag, remove only the 529 decoder-delay samples.
-- AAC and ALAC in MP4: apply the edit list, or the `iTunSMPB` priming value when there is no edit list.
-- Opus: apply the pre-skip from the header; `sample_rate` is 48000.
-- FLAC, WAV, AIFF: no trimming.
+- **MP3.** The removed priming is the first that applies:
+  1. A **trusted LAME extension** in the Xing/Info frame: its encoder delay plus the standard decoder delay of 529 samples; its padding field, less 529, is removed at the end. The extension (the 36 bytes after the Xing/Info fields) is trusted when its 9-byte encoder string begins with `LAME`, `Lavf` or `Lavc`, or when its tag CRC (CRC-16/ARC over the frame up to the CRC field) is valid. Re-taggers sometimes rewrite the string (for example `Lame3.100`) but keep a valid CRC.
+  2. An **`iTunSMPB`** comment in the ID3v2 tag (as iTunes writes it): its priming value plus 529. Its valid-sample count is the length.
+  3. Otherwise (no Xing/Info frame, a Xing frame without a trusted extension, or VBRI): **only the 529 decoder-delay samples.** The encoder delay is not signalled and is not removed.
+- **AAC and ALAC in MP4.** The priming is encoder-specific (1024 samples from ffmpeg, 2112 from Apple's encoder) and is always read from the file, never assumed:
+  1. With an **edit list** on the audio track: the `media_time` of its first non-empty entry is removed, and the entry's `segment_duration` (in the movie timescale) is the length. The edit list wins over `iTunSMPB` when both are present and disagree. Edit lists with more than one non-empty entry are not defined in this version.
+  2. Else with **`iTunSMPB`**: its priming value is removed and its valid-sample count is the length.
+  3. With neither: nothing is removed and the length is every decoded sample.
+- **Opus:** apply the pre-skip from the header; `sample_rate` is 48000.
+- **FLAC, WAV, AIFF** (and AIFF-C with uncompressed samples): no trimming.
+
+**Decoders differ.** Not every decoder outputs `gapless-v1`. Informative, measured in `vectors/RESULTS.md`: CoreAudio (macOS 26.2) matched every vector; ffmpeg 8.0 does not remove the 529 samples on MP3 without a trusted LAME extension, ignores an MP3's `iTunSMPB`, and prefers `iTunSMPB` over an edit list; symphonia 0.5 trusts a LAME extension only when its string begins with `LAME`, `Lavf` or `Lavc` and (for `LAME`) its CRC passes, removes nothing otherwise, and applies neither an edit list nor `iTunSMPB`. Normative: a reader whose decoder differs from `gapless-v1` for a file MUST convert positions by the difference, read from the file's own signalling, before applying them, and a writer MUST convert before writing. For example, on an MP3 without a header symphonia and ffmpeg are 529 samples (12.0 ms at 44.1 kHz) late.
+
+**`duration`** is the length of the timeline: the length the file signals (above), or, when it signals none, the decoded length after the start trimming. Readers and writers MUST NOT take it from a decoder's output length when the file signals a length: decoders that keep the end padding overshoot (by up to 2,936 samples on the AAC vectors).
+
+**Before t = 0.** Times are never negative. A writer converting from a clock on which a position falls before 0 (inside the removed priming, so before any music) MUST clamp a cue or loop start to 0 and MUST move a grid marker forward by whole beats until it is at or after 0. The original value MAY be kept in `ext`.
 
 Writers SHOULD round positions to 6 decimal places. Readers convert to sample frames as `round(t × sample_rate)`.
 
@@ -90,10 +111,15 @@ Writers SHOULD round positions to 6 decimal places. Readers convert to sample fr
 - The final marker has `bpm` (greater than 0) and no `beats_to_next`.
 - Before the first marker, readers extend the first segment's tempo backwards. After the last marker, readers use its `bpm`.
 - `bar_beat` (integer, default 1) says which beat of its bar the marker is; 1 is the downbeat. A marker resets bar counting. `beats_per_bar` (default 4) is set on the grid, and a marker MAY override it to change meter from that point on.
-- A constant-tempo track is one marker. A free-tempo track is a marker on every beat with `beats_to_next: 1`.
+- A constant-tempo track is one marker. A free-tempo track is a marker on every beat with `beats_to_next: 1`. A tempo change is a non-final marker whose `beats_to_next` reaches the next marker (`vectors/click-tempo-change.flac.oa.json` is a worked example, checked against a click on every beat).
+- A grid is the beats it produces. Two grids that produce the same beat times and bar positions are equal, even if their first markers differ by whole beats. Writers SHOULD place a single-marker grid's marker on the first downbeat at or after t = 0 so that re-exports stay stable.
 - `locked: true` means the user asked apps not to re-analyse the grid.
 - Derived tempos MUST fall between 20 and 999 BPM.
-- **Display BPM** is the tempo of the segment covering the most time. `metadata.bpm` is the file-tag value only and the grid wins over it.
+- **Display BPM** is the tempo of the segment covering the most time within `[0, duration]`: the first segment reaches back to 0 and the final one runs to `duration` (with no `duration`, the final segment counts as zero length unless it is the only one). Ties go to the earliest segment. `grid::display_bpm` in the reference crate implements this, and `grid::beats` expands a grid into beats.
+
+## 5a. Tempo without a grid: `analysis.tempo`
+
+`tempo` = `{bpm, source}` is a track tempo known without beat positions: typed by the user, or detected or tagged with no anchor. `bpm` is between 20 and 999. Precedence for the track's tempo: the grid's display BPM, then `analysis.tempo`, then `metadata.bpm` (the file-tag value only).
 
 ## 6. Cues and loops: `cues[]`
 
@@ -101,13 +127,13 @@ Each entry is an object with `kind` `"cue"` or `"loop"`.
 
 - `time` is REQUIRED. A loop also requires `end`, which MUST be greater than `time`.
 - `slot`: an integer of 0 or more means a hot cue or hot loop on that pad (0 is the first pad). No slot means a memory cue or saved loop. Slots MUST be unique within a track (cues and loops share the pads). Apps with fewer pads remap; that is a reader concern.
-- `role` (cues only): `"load"` (where the track is cued on load; at most one per track), `"fade_in"` or `"fade_out"`.
-- `name`, `color`, `source` and `ext` are optional.
+- `role` (cues only): `"load"` (where the track is cued on load; at most one per track), `"fade_in"` or `"fade_out"`. A cue with a role MAY also have a `slot`: the pad and the role point are then the same cue.
+- `name`, `color`, `source` and `ext` are optional. A cue without `color` shows in the reader's default colour; writers SHOULD omit a colour they did not get from the user or the source app rather than write their own default.
 - Writers SHOULD sort by `time`, then `slot`.
 
 ## 7. Key: `analysis.key`
 
-`value` is one of 24 canonical JAMS-style names, or `"N"` for no tonal centre. Writers MUST emit the canonical spelling in the table. Readers MUST accept any enharmonic spelling and the `maj`/`min` shorthand. One key per track.
+`value` is one of 24 canonical JAMS-style names, or `"N"` for no tonal centre. `"N"` is a result (the track was analysed and has no key, for example a drum track); no `key` block means unknown. Writers MUST emit the canonical spelling in the table. Readers MUST accept any enharmonic spelling and the `maj`/`min` shorthand. One key per track.
 
 The Camelot and Open Key columns are display mappings only. "Camelot" is a Mixed In Key trademark and is never the canonical form.
 
@@ -132,7 +158,7 @@ The Camelot and Open Key columns are display mappings only. "Camelot" is a Mixed
 
 ## 9. Phrases: `analysis.phrases`
 
-`segments[]` = `{time, label}`, sorted with unique times. Each segment ends where the next starts; the last ends at `audio.duration`. Labels are lowercase (`^[a-z][a-z0-9_-]*$`) with an open vocabulary. Recommended: `intro`, `verse`, `chorus`, `bridge`, `build`, `drop`, `breakdown`, `outro`. Readers treat unknown labels as plain sections. Positions are times, not beat numbers, so phrases stay valid when the grid is re-edited.
+`segments[]` = `{time, label}`, sorted with unique times. Each segment ends where the next starts; the last ends at `audio.duration`. Time before the first segment is not covered by any label: readers MUST NOT extend the first label backwards. A writer that knows the start is a section labels a segment at 0. Labels are lowercase (`^[a-z][a-z0-9_-]*$`) with an open vocabulary. Recommended: `intro`, `verse`, `chorus`, `bridge`, `build`, `drop`, `breakdown`, `outro`. Readers treat unknown labels as plain sections. Positions are times, not beat numbers, so phrases stay valid when the grid is re-edited.
 
 ## 10. Waveform overview: `analysis.waveform`
 
@@ -146,7 +172,10 @@ Optional. `{bins, bands, encoding, data, source}`.
 
 ## 11. Metadata: `metadata`
 
-All optional: `title`, `artists[]`, `remixers[]`, `album`, `album_artist`, `genres[]`, `label`, `year`, `release_date` (RFC 3339 full-date), `track_number`, `disc_number`, `comment`, `rating` (1 to 5; absent means unrated, 0 is never used), `color`, `tags[]`, `date_added`, `play_count`, `bpm` (tag value only). Lists stay lists: writers MUST NOT join artists into one string.
+All optional: `title`, `artists[]`, `remixers[]`, `album`, `album_artist`, `genres[]`, `label`, `year`, `release_date` (RFC 3339 full-date), `track_number`, `track_total`, `disc_number`, `disc_total`, `comment`, `rating` (1 to 5; absent means unrated, 0 is never used), `color`, `tags[]`, `date_added` (timestamp), `play_count`, `bpm` (tag value only; see 5a). Lists stay lists: writers MUST NOT join artists into one string.
+
+- A full date from a tag (for example `2024-06-07`) goes in `release_date`, and `year` then equals its year. A year and month alone keep only `year`.
+- `3/12` is `track_number: 3, track_total: 12`. Leading zeros (`05`) are formatting, not data; an app that must reproduce the exact tag text keeps it in `ext`.
 
 ## 12. Collections
 
@@ -159,7 +188,10 @@ Every referenced track id MUST exist in the same document, and collection ids MU
 
 ## 13. Provenance and extensions
 
-**`source`** appears on every analysis block and optionally on cues: `{method, app, app_version, at}`. `method` is `"user"`, `"analyzer"`, `"tag"` (read from file tags) or `"import"` (copied from an app that did not say). A reader that re-analyses MUST NOT replace a `user` block or a `locked` grid without an explicit user action.
+**`source`** appears on every analysis block and optionally on cues: `{method, app, app_version, at}`. `method` is `"user"`, `"analyzer"`, `"tag"` (read from file tags) or `"import"` (copied from an app that did not say where it came from). A reader that re-analyses MUST NOT replace a `user` block or a `locked` grid without an explicit user action.
+
+- Provenance travels with the values. Reading an openanalysis document is not an import in this sense: a block keeps its `source` through any number of tools. A tool that writes a block back unchanged MUST write its `source` unchanged (including its absence), and a tool that changes a block's values sets its own `source`.
+- A reader that stores a block where its own model cannot record the origin (for example an analyzer grid held in a user-override slot) MUST still write the original `source` back, for example by keeping the document it read.
 
 **`ext`** is allowed on the document, tracks, cues, loops and collections. Keys are reverse-DNS names of a domain the extension's owner controls (for example `com.example.myapp`); values are any JSON.
 
@@ -175,7 +207,7 @@ See `VERSIONING.md`. In short: readers MUST refuse an unknown major version; a n
 
 A conforming validator checks all of these on top of the schema:
 
-1. Grid: marker times strictly increase; every non-final marker has `beats_to_next` and the final marker has `bpm`; derived tempos are between 20 and 999 BPM.
+1. Grid: marker times strictly increase; every non-final marker has `beats_to_next` and the final marker has `bpm`; derived tempos are between 20 and 999 BPM. (`analysis.tempo.bpm` has the same range, in the schema.)
 2. Cues: loop `end` is greater than `time`; slots are unique; at most one `load` role.
 3. Positions (grid markers, cues, loop ends, phrases) fall within `[0, audio.duration]` when `duration` is present.
 4. Phrases: times strictly increase.
@@ -183,11 +215,13 @@ A conforming validator checks all of these on top of the schema:
 6. Tracks: `id` values are unique within the document.
 7. Collections: ids are unique; every playlist track reference resolves.
 8. Layout: a sidecar has exactly one track and no collections.
-9. Round trip: reading a document into a tool's model and writing it back MUST NOT lose or change any value, including every `ext` entry. The reference validator checks this for documents of a version it fully knows.
+9. Tags: registry names are unique. A `metadata.tags` name missing from a document's registry is a warning.
+10. Metadata: `track_number` is at most `track_total`, `disc_number` at most `disc_total`, and `year` equals the year of `release_date` when both are present.
+11. Round trip: reading a document into a tool's model and writing it back MUST NOT lose or change any value, including every `ext` entry. The reference validator checks this for documents of a version it fully knows.
 
 ## 16. Reference implementation
 
-`crates/openanalysis` (library) and `crates/openanalysis-cli` (`openanalysis validate <file...>`) implement this specification. `examples/` is the conformance corpus: every file in `examples/` MUST validate and every file in `examples/invalid/` MUST NOT.
+`crates/openanalysis` (library: types, validator, `hash::audio_sha256`, `grid::beats`, `grid::display_bpm`) and `crates/openanalysis-cli` (`openanalysis validate <file...>`, `openanalysis hash <audio...>`) implement this specification. `vectors/` holds the timing vectors: short click files whose click positions on the `gapless-v1` timeline are known, with every decoder's measured difference. `examples/` is the conformance corpus: every file in `examples/` MUST validate and every file in `examples/invalid/` MUST NOT.
 
 ## Appendix A. Borrowed standards
 
