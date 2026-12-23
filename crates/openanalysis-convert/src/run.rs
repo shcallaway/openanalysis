@@ -64,16 +64,17 @@ fn load_oa(path: &Path) -> Result<Document, String> {
     serde_json::from_slice(&bytes).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-fn list(title: &str, notes: &[Note], err: &mut String) {
+/// `limit` caps the lines shown; a statement about data the output lost is never cut off.
+fn list(title: &str, notes: &[Note], limit: usize, err: &mut String) {
     if notes.is_empty() {
         return;
     }
     err.push_str(&format!("{title}: {}\n", notes.len()));
-    for n in notes.iter().take(25) {
+    for n in notes.iter().take(limit) {
         err.push_str(&format!("  {}: {}\n", n.what, n.why));
     }
-    if notes.len() > 25 {
-        err.push_str(&format!("  ... and {} more\n", notes.len() - 25));
+    if notes.len() > limit {
+        err.push_str(&format!("  ... and {} more\n", notes.len() - limit));
     }
 }
 
@@ -113,16 +114,17 @@ pub fn run(o: &Options, err: &mut String) -> Result<(), String> {
                 out.total,
                 out.skipped.len()
             ));
-            list("skipped tracks", &out.skipped, err);
-            list("values dropped on read", &out.issues, err);
+            list("skipped tracks", &out.skipped, 25, err);
+            list("values dropped on read", &out.issues, 25, err);
             out.doc
         }
         None => load_oa(&o.input)?,
     };
     if let Some(old) = &o.ids_from {
         let old = load_oa(old)?;
-        let ambiguous = ids::apply(&mut doc, &old);
-        list("ids not reused (ambiguous)", &ambiguous, err);
+        let ext_key = from.as_ref().map(|a| a.ext_key());
+        let ambiguous = ids::apply(&mut doc, &old, ext_key.as_deref());
+        list("ids not reused (ambiguous)", &ambiguous, 25, err);
     }
     check(&doc, "the converted library")?;
 
@@ -142,14 +144,20 @@ pub fn run(o: &Options, err: &mut String) -> Result<(), String> {
                 out.written.len(),
                 doc.tracks.len()
             ));
-            list("tracks not written", &out.skipped, err);
+            list("tracks not written", &out.skipped, 25, err);
+            list(
+                "tracks written approximately",
+                &out.approximated,
+                usize::MAX,
+                err,
+            );
             let mut back = a
                 .read(&o.output, &mut ctx)
                 .map_err(|e| format!("the written file cannot be read back: {e}"))?
                 .doc;
             report::align_ids(&doc, &out.written, &mut back);
             check(&back, "the written file, read back,")?;
-            let loss = report::diff(&doc, &out.written, &back);
+            let loss = report::diff(&doc, &out.written, &back, &a.ext_key());
             if back.tracks.len() != out.written.len() {
                 err.push_str(&format!(
                     "loss: {} tracks written, {} read back\n",

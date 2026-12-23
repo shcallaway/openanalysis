@@ -61,17 +61,20 @@ for e in &report.errors { eprintln!("{e}"); }
 
 ## Convert
 
-`openanalysis convert` turns an app's library file into an OpenAnalysis document and back. One adapter per app format; Rekordbox XML is the first.
+`openanalysis convert` turns an app's library file into an OpenAnalysis document and back. One adapter per app format: Rekordbox XML and Traktor NML so far. Two adapters chain in one command, so a library goes from one app to the other through OpenAnalysis without an intermediate file.
 
 ```sh
 openanalysis convert rekordbox.xml --from rekordbox-xml -o library.oa.json
 openanalysis convert library.oa.json --to rekordbox-xml -o rekordbox.xml
 openanalysis convert rekordbox.xml --from rekordbox-xml --ids-from old.oa.json -o library.oa.json
+openanalysis convert collection.nml --from traktor-nml -o library.oa.json
+openanalysis convert rekordbox.xml --from rekordbox-xml --to traktor-nml -o collection.nml
 ```
 
 - `--from` is needed unless the input ends in `.oa.json`; `--to` unless `-o` does. Run it on the machine that holds the audio: the converter hashes each file, and a track whose file is missing is skipped and listed.
-- `--ids-from` keeps the track and collection `id`s of an earlier document, matched by Rekordbox `TrackID`, then by audio hash. An ambiguous hash match is reported, not guessed.
+- `--ids-from` keeps the track and collection `id`s of an earlier document, matched by the app's own track id (Rekordbox `TrackID`; for Traktor, the file's `VOLUME` + `DIR` + `FILE` key), then by audio hash. An ambiguous hash match is reported, not guessed.
 - Every run prints a loss report on stderr. After a write, the converter reads the file back with the same adapter and lists every field that changed or disappeared, by path, with track counts.
+- When the app's format holds less than the document (a variable-tempo grid in Traktor, cue colours, phrases), the report says so: tracks written only approximately are listed one by one, and everything else shows as a measured diff. Another app's own data (`ext`) is one line per app.
 - It exits 1 when the input cannot be read or the output is not valid, and writes only the `-o` file.
 
 ```text
@@ -83,6 +86,8 @@ skipped tracks: 1
 
 Rekordbox's own exports are only the XML you get from File > Export Collection. `vectors/REKORDBOX-TIMING.md` is the checklist for measuring its timing against the click vectors.
 
+Traktor's `collection.nml` is in `~/Documents/Native Instruments/Traktor <version>/`. Close Traktor before converting, write to a new file and import that, never over the live collection. `vectors/TRAKTOR-TIMING.md` is the timing checklist.
+
 ## How it works
 
 | Path | What |
@@ -93,7 +98,7 @@ Rekordbox's own exports are only the XML you get from File > Export Collection. 
 | `examples/` | Valid documents; `examples/invalid/` holds documents that MUST be rejected |
 | `crates/openanalysis` | Rust library: serde types, schema check, semantic checks, round-trip check |
 | `crates/openanalysis-cli` | The `openanalysis` command-line tool: `validate`, `hash`, `convert` |
-| `crates/openanalysis-convert` | Library behind `convert`: the Rekordbox XML adapter, the loss report, id reuse |
+| `crates/openanalysis-convert` | Library behind `convert`: the Rekordbox XML and Traktor NML adapters, the loss report, id reuse |
 
 - One document type, two layouts. A **sidecar** holds one track and sits next to the audio as `<audio file name>.oa.json` (for example `Drop.mp3.oa.json`). A **library** file holds many tracks plus the crate (folder and playlist) tree, in any `*.oa.json` file.
 - Tracks are identified by a minted UUID, with `audio_sha256` (hash of the audio stream, so tag edits do not change it) as evidence.
@@ -128,7 +133,8 @@ Full examples: [`examples/Drop.mp3.oa.json`](examples/Drop.mp3.oa.json) (tempo c
 - It defines and validates the format. It does not analyze audio: nothing here detects beats, keys or cues.
 - `hash` covers MP3, FLAC, WAV, AIFF and MP4/M4A. Fragmented MP4 is not covered.
 - The validator is Rust only. Other languages can use the JSON Schema in `schema/`, which cannot express every rule (marker order, cue ranges and crate references are checked by the validator).
-- `convert` reads and writes Rekordbox XML only. It does not read Rekordbox's `master.db` or OneLibrary (encrypted), does not write USB sticks (`export.pdb`), and does not analyse audio. Rekordbox's timing offsets are not measured yet: until `vectors/RESULTS.md` says otherwise, cue and grid positions can be off by up to a few tens of milliseconds on MP3s without a LAME header and on M4A files.
+- `convert` reads and writes Rekordbox XML and Traktor NML only. It does not read Rekordbox's `master.db` or OneLibrary (encrypted), does not write USB sticks (`export.pdb`), and does not analyse audio. Rekordbox's and Traktor's timing offsets are not measured yet: until `vectors/RESULTS.md` says otherwise, cue and grid positions can be off by up to a few tens of milliseconds on MP3s without a LAME header and on M4A files (Rekordbox), and on any MP3 or M4A (Traktor).
+- Traktor NML holds one tempo and one grid anchor per track, no cue colours, no phrases, no time signature, and no year without a full release date. A variable-tempo grid from Rekordbox is written as one tempo from its first marker, and the report names each such track with how far off the beats end up; Traktor's grid anchor is a downbeat, so a marker that is not on beat 1 moves back to the bar's first beat (same beats, different marker); nothing is invented to fill the gap. Smart lists are skipped. The `MUSICAL_KEY` numbering and the MP3 offset come from community notes, not from a file Traktor wrote, and have not been checked in Traktor. The writer names the boot volume `Macintosh HD` unless the document carries another.
 - `convert` omits `audio.duration`, because XML has only whole seconds. A track with a missing or unreadable audio file is skipped.
 - The spec has not been published as a release yet, so details can still change without a version bump.
 
@@ -140,6 +146,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo build --workspace
 scripts/smoke.sh
 scripts/smoke-convert.sh
+scripts/smoke-convert-traktor.sh
 cargo run -q -p openanalysis-vectors -- check vectors
 ```
 

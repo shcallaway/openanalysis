@@ -294,6 +294,21 @@ REKORDBOX_SECTION = """
 Not covered by DJC's table, so most likely to be wrong: MP3 with only an `iTunSMPB` (the spec removes priming + 529; the table says 529) and an MP3 whose extension is trusted only by its CRC. Once the XML is exported, `cargo run -p openanalysis-vectors -- rekordbox vectors/rekordbox-clicks.xml vectors` prints the measured offset per file (assumed offset plus the residual); replace this section with that table. A cue placed by hand carries its own placement error, so round each measurement to the nearest offset the header explains.
 """
 
+TRAKTOR_SECTION = """
+## Traktor
+
+**UNMEASURED.** Traktor's offsets from `gapless-v1` have not been measured, and Traktor is closed, so there is no source to read them from. `openanalysis-convert` uses the one published measurement it could find: the dub project's notes (`docs/spec/LIBRARY-FORMATS.md`, "Traktor's MP3 timeline is one frame later"), checked there on 20 MP3s against hand-tapped beats (+1.4 ms residual). Chosen from the file's header (`crates/openanalysis-convert/src/traktor.rs`, `offset_samples`):
+
+| File | Assumed Traktor offset (samples) |
+|---|---|
+| MP3 whose first frame is a Xing, Info or VBRI header | 1152 (one frame, 26.1 ms at 44.1 kHz) |
+| MP3 with no header frame | 0 |
+| WAV, FLAC, AIFF, Ogg | 0 (dub saw AIFF within 4 ms) |
+| MP4/M4A | 0 (no evidence either way) |
+
+Most likely to be wrong: MP3 with a header frame but no trusted LAME extension, and all MP4/M4A. `vectors/TRAKTOR-TIMING.md` is the click checklist; replace this section with the measured table once it has been run.
+"""
+
 
 def render(meas: list[Measurement], vectors: list[Vector]) -> str:
     by = {(m["decoder"], m["file"]): m for m in meas}
@@ -324,7 +339,7 @@ def render(meas: list[Measurement], vectors: list[Vector]) -> str:
         + (f"; CoreAudio on macOS {', '.join(macs)}" if macs else "")
         + ".",
     ]
-    return "\n".join(lines) + "\n" + REKORDBOX_SECTION
+    return "\n".join(lines) + "\n" + REKORDBOX_SECTION + TRAKTOR_SECTION
 
 
 def main() -> None:
