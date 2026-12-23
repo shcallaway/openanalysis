@@ -1,0 +1,10 @@
+{
+  "comment": "Where symphonia 0.5.5 (gapless on) differs from gapless-v1, in samples (decoded minus spec). `oa-vectors check` passes these as KNOWN and fails if the numbers change, so a symphonia upgrade or a DJC fix has to update this file on purpose. Measured by scripts/measure-decoders.py; see vectors/RESULTS.md.",
+  "files": {
+    "click-no-header.mp3": {"click_delta_samples": 529, "length_delta_samples": 0, "why": "No Xing/LAME frame: symphonia removes nothing; the spec removes the 529 decoder-delay samples."},
+    "click-aac-editlist.m4a": {"click_delta_samples": 1024, "length_delta_samples": 1912, "why": "symphonia isomp4 ignores the edit list: priming (1024) and end padding stay in the output."},
+    "click-aac-itunsmpb.m4a": {"click_delta_samples": 1024, "length_delta_samples": 1912, "why": "symphonia ignores iTunSMPB."},
+    "click-aac-apple.m4a": {"click_delta_samples": 2112, "length_delta_samples": 2936, "why": "symphonia ignores iTunSMPB (Apple priming 2112, padding 824)."},
+    "click-48k.opus": {"unsupported": true, "why": "symphonia 0.5 has no Opus decoder."}
+  }
+}
