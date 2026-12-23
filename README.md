@@ -61,7 +61,7 @@ for e in &report.errors { eprintln!("{e}"); }
 
 ## Convert
 
-`openanalysis convert` turns an app's library file into an OpenAnalysis document and back. One adapter per app format: Rekordbox XML, Traktor NML, Serato and VirtualDJ so far. Two adapters chain in one command, so a library goes from one app to the other through OpenAnalysis without an intermediate file.
+`openanalysis convert` turns an app's library file into an OpenAnalysis document and back. One adapter per app format: Rekordbox XML, Traktor NML, Serato, VirtualDJ and Mixxx so far. Two adapters chain in one command, so a library goes from one app to the other through OpenAnalysis without an intermediate file.
 
 ```sh
 openanalysis convert rekordbox.xml --from rekordbox-xml -o library.oa.json
@@ -89,6 +89,18 @@ skipped tracks: 1
 **VirtualDJ** (`--from virtualdj`, `--to virtualdj`) reads `database.xml`: tags, key, the beat grid (`Scan Bpm` is seconds per beat, `Scan Phase` a beat position), hot cues and saved loops (`Poi`). VirtualDJ keeps playlists in separate `.vdjfolder` files under `MyLists/`, so pass the VirtualDJ folder (the one holding `database.xml`) as the input to read them, and an empty folder as the output to write them; a plain `database.xml` path reads and writes songs only. Everything it cannot map (automix points, remix points, extra anchors, unknown attributes) is kept in `ext` under `dev.openanalysis.virtualdj` and written back. Go app to app by chaining two runs through an OpenAnalysis file: `openanalysis convert rekordbox.xml --from rekordbox-xml -o mid.oa.json`, then `openanalysis convert mid.oa.json --to virtualdj -o virtualdj-out`. Write into a scratch folder, never into VirtualDJ's own folder.
 
 Rekordbox's own exports are only the XML you get from File > Export Collection. `vectors/REKORDBOX-TIMING.md` and `vectors/VIRTUALDJ-TIMING.md` are the checklists for measuring each app's timing against the click vectors.
+
+### Mixxx
+
+```sh
+openanalysis convert mixxxdb.sqlite --from mixxx -o library.oa.json
+openanalysis convert library.oa.json --to mixxx -o new-mixxxdb.sqlite
+```
+
+- Reading opens the library read-only and never writes next to it; convert a copy while Mixxx is closed. Writing always creates a new file in Mixxx's schema version 39 (Mixxx 2.4.0 and 2.5.x) and refuses to overwrite one. Nothing here opens a live library for writing.
+- Mapped: tags, rating, colour, key, play count, BPM and beat grid (`BeatGrid` and `BeatMap`), the main cue, hot cues, loops, playlists and crates (a crate is a playlist marked as a crate in `ext`). Everything else in the `library` table, the cues Mixxx has but OpenAnalysis does not (Intro, Outro, Jump), and Auto DJ and history playlists go in `ext` under `dev.openanalysis.mixxx` and come back on a Mixxx to Mixxx round trip.
+- Mixxx has no memory cues, fade points, folders or bars, and stores beat positions as whole sample frames, so those are reported as lost or changed when another app's library goes through it.
+- Mixxx's frame numbers are decoder output frames. On macOS they match OpenAnalysis time exactly (measured, `vectors/RESULTS.md`). On Windows and Linux Mixxx uses other decoders and positions on files with encoder delay or priming can differ (not measured).
 
 Traktor's `collection.nml` is in `~/Documents/Native Instruments/Traktor <version>/`. Close Traktor before converting, write to a new file and import that, never over the live collection. `vectors/TRAKTOR-TIMING.md` is the timing checklist.
 
@@ -118,7 +130,7 @@ openanalysis convert rekordbox.xml --from rekordbox-xml --to serato -o /Volumes/
 | `examples/` | Valid documents; `examples/invalid/` holds documents that MUST be rejected |
 | `crates/openanalysis` | Rust library: serde types, schema check, semantic checks, round-trip check |
 | `crates/openanalysis-cli` | The `openanalysis` command-line tool: `validate`, `hash`, `convert` |
-| `crates/openanalysis-convert` | Library behind `convert`: the Rekordbox XML, Traktor NML, Serato and VirtualDJ adapters, the loss report, id reuse |
+| `crates/openanalysis-convert` | Library behind `convert`: the Rekordbox XML, Traktor NML, Serato, VirtualDJ and Mixxx adapters, the loss report, id reuse |
 
 - One document type, two layouts. A **sidecar** holds one track and sits next to the audio as `<audio file name>.oa.json` (for example `Drop.mp3.oa.json`). A **library** file holds many tracks plus the crate (folder and playlist) tree, in any `*.oa.json` file.
 - Tracks are identified by a minted UUID, with `audio_sha256` (hash of the audio stream, so tag edits do not change it) as evidence.
@@ -154,10 +166,11 @@ Full examples: [`examples/Drop.mp3.oa.json`](examples/Drop.mp3.oa.json) (tempo c
 - `hash` covers MP3, FLAC, WAV, AIFF and MP4/M4A. Fragmented MP4 is not covered.
 - The validator is Rust only. Other languages can use the JSON Schema in `schema/`, which cannot express every rule (marker order, cue ranges and crate references are checked by the validator).
 - Serato's timing offsets are not measured either (MP3 only, from Mixxx's numbers, UNMEASURED); Serato cue colours are written as stored, not snapped to Serato's palette; Serato's own re-analysis of a copy on first load is unchecked. `vectors/SERATO-TIMING.md` is the checklist.
-- `convert` reads and writes Rekordbox XML, Traktor NML, Serato and VirtualDJ only. It does not read Rekordbox's `master.db` or OneLibrary (encrypted), does not write USB sticks (`export.pdb`), and does not analyse audio. Rekordbox's and Traktor's timing offsets are not measured yet: until `vectors/RESULTS.md` says otherwise, cue and grid positions can be off by up to a few tens of milliseconds on MP3s without a LAME header and on M4A files (Rekordbox), and on any MP3 or M4A (Traktor).
+- `convert` reads and writes Rekordbox XML, Traktor NML, Serato, VirtualDJ and Mixxx (`mixxxdb.sqlite`) only. It does not read Rekordbox's `master.db` or OneLibrary (encrypted), does not write USB sticks (`export.pdb`), and does not analyse audio. Rekordbox's and Traktor's timing offsets are not measured yet: until `vectors/RESULTS.md` says otherwise, cue and grid positions can be off by up to a few tens of milliseconds on MP3s without a LAME header and on M4A files (Rekordbox), and on any MP3 or M4A (Traktor).
 - Traktor NML holds one tempo and one grid anchor per track, no cue colours, no phrases, no time signature, and no year without a full release date. A variable-tempo grid from Rekordbox is written as one tempo from its first marker, and the report names each such track with how far off the beats end up; Traktor's grid anchor is a downbeat, so a marker that is not on beat 1 moves back to the bar's first beat (same beats, different marker); nothing is invented to fill the gap. Smart lists are skipped. The `MUSICAL_KEY` numbering and the MP3 offset come from community notes, not from a file Traktor wrote, and have not been checked in Traktor. The writer names the boot volume `Macintosh HD` unless the document carries another.
 - VirtualDJ's timing is also unmeasured: `convert` assumes its positions are on the OpenAnalysis timeline for every container, which only a third party has checked.
 - VirtualDJ holds one tempo and one beat position per song, with no downbeat: a grid with tempo changes or meter changes loses them on the way into VirtualDJ (the loss report lists it), and the first beat is assumed to be beat 1 of the bar. It has no cue roles (load, fade in, fade out), no energy, no phrases and no sample rate. It reads `MyLists` only: smart folders, `Folders` and the sampler are skipped, and a playlist entry for a song that is not in `database.xml` is dropped. A Windows-style path (`C:\Music\a.mp3`) is skipped and listed on a machine that does not have the file at that path, and `idx`, `Scan` and `Num` values written for songs that did not come from VirtualDJ are copied from other readers' notes, not checked against a running VirtualDJ.
+- Mixxx libraries made on Windows or Linux are read with macOS timing (see Convert). A written Mixxx library has `header_parsed` off, so Mixxx reads the tags and duration from each file on first load. Waveforms, cover art and Mixxx's other tables are not converted.
 - `convert` omits `audio.duration`, because XML has only whole seconds. A track with a missing or unreadable audio file is skipped.
 - The spec has not been published as a release yet, so details can still change without a version bump.
 
