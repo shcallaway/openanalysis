@@ -1,0 +1,16 @@
+[package]
+name = "openanalysis-convert"
+description = "Converts DJ libraries between apps and openanalysis documents, one adapter per app format"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+openanalysis = { path = "../openanalysis" }
+serde_json = { version = "1", features = ["preserve_order"] }
+roxmltree = "0.20"
+uuid = { version = "1", features = ["v7"] }
+sha2 = "0.10"
+unicode-normalization = "0.1"
