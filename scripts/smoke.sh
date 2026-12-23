@@ -3,7 +3,7 @@
 # examples/invalid/ must be rejected. Prints explicit counts so the CI log is proof.
 # Usage: scripts/smoke.sh [path/to/openanalysis]
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 bin="${1:-target/debug/openanalysis}"
 status=0
 

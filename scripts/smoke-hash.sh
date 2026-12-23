@@ -5,7 +5,7 @@
 #     whole-file sha256 must have changed.
 # Prints explicit counts so the CI log is proof. Usage: scripts/smoke-hash.sh [path/to/openanalysis]
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 bin="${1:-target/debug/openanalysis}"
 dir=smoke/audio
 status=0
@@ -13,7 +13,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 echo "== audio_sha256 against expected hashes =="
-files=$(cd "$dir" && ls | grep -v '^expected.sha256$' | sort)
+files=$(cd "$dir" && ls | sed '/^expected.sha256$/d' | sort)
 actual=$(cd "$dir" && $OLDPWD/$bin hash $files)
 echo "$actual"
 total=$(echo "$files" | wc -l | tr -d ' ')
