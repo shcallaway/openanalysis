@@ -1076,7 +1076,8 @@ fn grow(m: &mut [u8], at: usize, delta: i64) -> Res<()> {
 
 /// Adds `delta` to every chunk offset that points at or past `from` (the old end of moov).
 fn patch_offsets(m: &mut [u8], s: usize, e: usize, from: u64, delta: i64) -> Res<()> {
-    for a in atoms_in(&m.to_vec(), s, e) {
+    let kids = atoms_in(m, s, e);
+    for a in kids {
         match &a.kind {
             b"trak" | b"mdia" | b"minf" | b"stbl" => {
                 patch_offsets(m, a.body(), a.end, from, delta)?
