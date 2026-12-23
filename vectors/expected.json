@@ -1,0 +1,163 @@
+{
+  "timeline": "gapless-v1",
+  "clicks_seconds": [
+    0.05,
+    0.5,
+    1.0,
+    1.5
+  ],
+  "vectors": [
+    {
+      "file": "click-44k.wav",
+      "format": "wav",
+      "sample_rate": 44100,
+      "channels": 2,
+      "source_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_length_samples": 88200,
+      "tolerance_samples": 2,
+      "note": "No trimming."
+    },
+    {
+      "file": "click-44k.flac",
+      "format": "flac",
+      "sample_rate": 44100,
+      "channels": 2,
+      "source_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_length_samples": 88200,
+      "tolerance_samples": 2,
+      "note": "No trimming."
+    },
+    {
+      "file": "click-lame-header.mp3",
+      "format": "mp3",
+      "sample_rate": 44100,
+      "channels": 2,
+      "source_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_length_samples": 88200,
+      "tolerance_samples": 48,
+      "note": "LAME tag present: delay 576 + 529 decoder delay removed (1105); end padding removed.",
+      "encoder_delay": 576
+    },
+    {
+      "file": "click-no-header.mp3",
+      "format": "mp3",
+      "sample_rate": 44100,
+      "channels": 2,
+      "source_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_click_samples": [
+        2781,
+        22626,
+        44676,
+        66726
+      ],
+      "spec_length_samples": null,
+      "tolerance_samples": 48,
+      "note": "No Xing/LAME frame: spec removes only the 529 decoder delay, so the 576-sample encoder delay stays and each click lands 576 samples after its source position.",
+      "encoder_delay_unsignalled": 576
+    },
+    {
+      "file": "click-aac-editlist.m4a",
+      "format": "mp4",
+      "sample_rate": 44100,
+      "channels": 2,
+      "source_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_length_samples": 88200,
+      "tolerance_samples": 48,
+      "note": "AAC-LC, edit list removes the 1024-sample priming.",
+      "priming": 1024
+    },
+    {
+      "file": "click-aac-itunsmpb.m4a",
+      "format": "mp4",
+      "sample_rate": 44100,
+      "channels": 2,
+      "source_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_length_samples": 88200,
+      "tolerance_samples": 48,
+      "note": "AAC-LC, no edit list; iTunSMPB atom carries priming 1024, padding and length.",
+      "priming": 1024,
+      "itunsmpb_padding": 888
+    },
+    {
+      "file": "click-48k.opus",
+      "format": "ogg",
+      "sample_rate": 48000,
+      "channels": 2,
+      "source_click_samples": [
+        2400,
+        24000,
+        48000,
+        72000
+      ],
+      "spec_click_samples": [
+        2400,
+        24000,
+        48000,
+        72000
+      ],
+      "spec_length_samples": 96000,
+      "tolerance_samples": 48,
+      "note": "Opus, 48 kHz; pre-skip from the header is removed."
+    }
+  ]
+}
