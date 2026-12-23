@@ -218,10 +218,10 @@ pub fn align_ids(doc: &Document, written: &[usize], back: &mut Document) -> bool
         }
         reordered
     }
-    match (&doc.collections, &mut back.collections) {
+    let reordered = match (&doc.collections, &mut back.collections) {
         (Some(a), Some(b)) => walk(a, b, &map),
         _ => false,
-    }
+    };
     // An app without folders flattens them, so the trees need not line up: every
     // reference still gets the document's track id.
     fn remap(cs: &mut [Collection], map: &BTreeMap<String, String>) {
@@ -241,4 +241,5 @@ pub fn align_ids(doc: &Document, written: &[usize], back: &mut Document) -> bool
     if let Some(b) = &mut back.collections {
         remap(b, &map);
     }
+    reordered
 }
