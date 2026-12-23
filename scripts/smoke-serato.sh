@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Serato smoke run on the click vectors (short generated tones): Rekordbox XML -> Serato
 # copies -> OpenAnalysis -> Serato copies. Checks, in order:
-#  1. the write copies every writable file (MP3, AIFF, FLAC, M4A), skips WAV and lists it;
+#  1. the write copies every writable file (MP3, AIFF, WAV, FLAC, M4A);
 #  2. each copy has the same audio_sha256 as its source, and the sources are byte-identical
 #     before and after;
 #  3. the output must be empty: a second run into it exits 1 and changes nothing;
@@ -45,7 +45,10 @@ cat > "$tmp/lib.xml" <<XML
       <TEMPO Inizio="0.050" Bpm="120.00" Metro="4/4" Battito="1"/>
       <POSITION_MARK Name="First click" Type="0" Start="0.098" Num="0"/>
     </TRACK>
-    <TRACK TrackID="6" Name="Wav" Location="file://localhost$PWD/vectors/click-44k.wav"/>
+    <TRACK TrackID="6" Name="Wav" Location="file://localhost$PWD/vectors/click-44k.wav">
+      <TEMPO Inizio="0.050" Bpm="120.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="Wav cue" Type="0" Start="0.500" Num="0" Red="40" Green="226" Blue="20"/>
+    </TRACK>
   </COLLECTION>
   <PLAYLISTS>
     <NODE Type="0" Name="ROOT" Count="2">
@@ -65,9 +68,8 @@ before="$(cd vectors && sha256sum click-44k.flac click-44k.aiff click-lame-heade
 
 "$bin" convert "$tmp/lib.xml" --from rekordbox-xml --to serato -o "$tmp/s1" 2> "$tmp/w1.log" || fail "write to serato"
 cat "$tmp/w1.log"
-grep -q "wrote 5 of 6 tracks" "$tmp/w1.log" || fail "expected 5 of 6 tracks written"
-grep -q "Wav: wav files are not written" "$tmp/w1.log" || fail "the WAV track was not listed as skipped"
-for f in click-44k.flac click-44k.aiff click-lame-header.mp3 click-no-header.mp3 click-aac-editlist.m4a; do
+grep -q "wrote 6 of 6 tracks" "$tmp/w1.log" || fail "expected 6 of 6 tracks written"
+for f in click-44k.flac click-44k.aiff click-lame-header.mp3 click-no-header.mp3 click-aac-editlist.m4a click-44k.wav; do
   [ -f "$tmp/s1/$f" ] || fail "missing copy $f"
   [ "$("$bin" hash "$tmp/s1/$f" | cut -d' ' -f1)" = "$("$bin" hash "vectors/$f" | cut -d' ' -f1)" ] || fail "audio_sha256 of $f differs"
   cmp -s "$tmp/s1/$f" "vectors/$f" && fail "$f has no Serato data (copy is identical to the source)"
@@ -88,7 +90,7 @@ grep -q "is not empty" "$tmp/w2.log" || fail "no 'not empty' message"
 # Serato -> OpenAnalysis -> Serato reproduces every file.
 "$bin" convert "$tmp/s1" --from serato -o "$tmp/a.oa.json" 2> "$tmp/r1.log" || fail "read serato"
 cat "$tmp/r1.log"
-grep -q "read: 5 of 5 tracks, 0 skipped" "$tmp/r1.log" || fail "expected 5 of 5 tracks read back"
+grep -q "read: 6 of 6 tracks, 0 skipped" "$tmp/r1.log" || fail "expected 6 of 6 tracks read back"
 "$bin" validate "$tmp/a.oa.json" || fail "a.oa.json does not validate"
 "$bin" convert "$tmp/a.oa.json" --to serato -o "$tmp/s2" 2> "$tmp/w3.log" || fail "second write"
 cat "$tmp/w3.log"
