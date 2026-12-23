@@ -1,0 +1,45 @@
+{
+  "format": "openanalysis",
+  "version": "1.0",
+  "generator": {
+    "name": "openanalysis vectors"
+  },
+  "tracks": [
+    {
+      "id": "019b4c6e-2f00-7a10-8c3e-5b1d2e7f9a01",
+      "identity": {
+        "audio_sha256": "d3d87ad8d0a551d8ee2da55f95d583bdcfe713389a347b072c4cf59a96973320",
+        "size_bytes": 18416
+      },
+      "audio": {
+        "container": "flac",
+        "sample_rate": 44100,
+        "channels": 2,
+        "duration": 6.0,
+        "timeline": "gapless-v1"
+      },
+      "metadata": {
+        "title": "Tempo change"
+      },
+      "analysis": {
+        "grid": {
+          "markers": [
+            {
+              "time": 0.25,
+              "beats_to_next": 6
+            },
+            {
+              "time": 3.25,
+              "bpm": 150.0,
+              "beats_per_bar": 3
+            }
+          ],
+          "beats_per_bar": 4,
+          "source": {
+            "method": "user"
+          }
+        }
+      }
+    }
+  ]
+}

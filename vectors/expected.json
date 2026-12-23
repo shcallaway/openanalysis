@@ -160,6 +160,200 @@
       "note": "Opus, 48 kHz; pre-skip from the header is removed."
     },
     {
+      "file": "click-44k.aiff",
+      "format": "aiff",
+      "sample_rate": 44100,
+      "channels": 2,
+      "source_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_length_samples": 88200,
+      "tolerance_samples": 2,
+      "note": "No trimming."
+    },
+    {
+      "file": "click-xing-no-lame.mp3",
+      "format": "mp3",
+      "sample_rate": 44100,
+      "channels": 2,
+      "source_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_click_samples": [
+        2781,
+        22626,
+        44676,
+        66726
+      ],
+      "spec_length_samples": null,
+      "tolerance_samples": 48,
+      "note": "Xing frame (frames, bytes, TOC) with the LAME extension blanked: no delay is signalled, so like the headerless file only the 529 decoder delay is removed; the Xing frame itself is not audio and produces no samples.",
+      "encoder_delay_unsignalled": 576
+    },
+    {
+      "file": "click-lame-mixedcase.mp3",
+      "format": "mp3",
+      "sample_rate": 44100,
+      "channels": 2,
+      "source_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_length_samples": null,
+      "tolerance_samples": 48,
+      "note": "LAME extension whose encoder string reads `Lame`, tag CRC valid: the delay field counts, so 576 + 529 are removed as with the LAME header vector.",
+      "encoder_delay": 576
+    },
+    {
+      "file": "click-lame-badcrc.mp3",
+      "format": "mp3",
+      "sample_rate": 44100,
+      "channels": 2,
+      "source_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_length_samples": null,
+      "tolerance_samples": 48,
+      "note": "LAME extension with a failing tag CRC but the `LAME` encoder string: trusted, so 576 + 529 are removed.",
+      "encoder_delay": 576
+    },
+    {
+      "file": "click-lavc.mp3",
+      "format": "mp3",
+      "sample_rate": 44100,
+      "channels": 2,
+      "source_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_length_samples": null,
+      "tolerance_samples": 48,
+      "note": "ffmpeg-written Info frame, encoder string `Lavc`: trusted; signalled delay + 529 removed.",
+      "encoder_delay": 576
+    },
+    {
+      "file": "click-itunsmpb.mp3",
+      "format": "mp3",
+      "sample_rate": 44100,
+      "channels": 2,
+      "source_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_length_samples": 88200,
+      "tolerance_samples": 48,
+      "note": "Headerless stream with an ID3v2 COMM iTunSMPB (priming 576, valid length): priming + 529 removed, length from iTunSMPB.",
+      "encoder_delay": 576
+    },
+    {
+      "file": "click-aac-editlist-itunsmpb.m4a",
+      "format": "mp4",
+      "sample_rate": 44100,
+      "channels": 2,
+      "source_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_length_samples": 88200,
+      "tolerance_samples": 48,
+      "note": "Edit list (media_time 1024, the true priming) and an iTunSMPB atom claiming 2112 disagree; gapless-v1 takes the edit list.",
+      "priming": 1024,
+      "itunsmpb_priming_claimed": 2112
+    },
+    {
+      "file": "click-tempo-change.flac",
+      "format": "flac",
+      "sample_rate": 44100,
+      "channels": 2,
+      "source_click_samples": [
+        11025,
+        33075,
+        55125,
+        77175,
+        99225,
+        121275,
+        143325,
+        160965,
+        178605,
+        196245,
+        213885,
+        231525,
+        249165
+      ],
+      "spec_click_samples": [
+        11025,
+        33075,
+        55125,
+        77175,
+        99225,
+        121275,
+        143325,
+        160965,
+        178605,
+        196245,
+        213885,
+        231525,
+        249165
+      ],
+      "spec_length_samples": 264600,
+      "tolerance_samples": 2,
+      "note": "A click on every beat of the grid in click-tempo-change.flac.oa.json: 120 BPM from 0.25 s for 6 beats, then 150 BPM from 3.25 s in 3/4. oa-vectors check expands the grid and compares it with the clicks.",
+      "grid_document": "click-tempo-change.flac.oa.json"
+    },
+    {
       "file": "click-aac-apple.m4a",
       "format": "mp4",
       "sample_rate": 44100,

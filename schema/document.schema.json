@@ -143,6 +143,9 @@
         },
         "color": {
           "$ref": "#/$defs/color"
+        },
+        "ext": {
+          "$ref": "#/$defs/ext"
         }
       }
     },
@@ -298,9 +301,19 @@
           "type": "integer",
           "minimum": 1
         },
+        "track_total": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of tracks on the release (the 12 of 3/12)."
+        },
         "disc_number": {
           "type": "integer",
           "minimum": 1
+        },
+        "disc_total": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of discs in the release."
         },
         "comment": {
           "type": "string"
@@ -395,6 +408,24 @@
         "locked": {
           "type": "boolean",
           "default": false
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      }
+    },
+    "tempo": {
+      "type": "object",
+      "description": "A track tempo known without beat positions. A grid, when present, wins over it.",
+      "required": [
+        "bpm"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "bpm": {
+          "type": "number",
+          "minimum": 20,
+          "maximum": 999
         },
         "source": {
           "$ref": "#/$defs/source"
@@ -531,6 +562,9 @@
       "properties": {
         "grid": {
           "$ref": "#/$defs/grid"
+        },
+        "tempo": {
+          "$ref": "#/$defs/tempo"
         },
         "key": {
           "$ref": "#/$defs/key"

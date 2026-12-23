@@ -19,3 +19,7 @@ Every file here MUST fail `openanalysis validate`. Each is the `Drop.mp3.oa.json
 | `cues-without-timeline.oa.json` | positions need audio.timeline, so cues without audio are invalid (schema) |
 | `bad-extension-key.oa.json` | ext keys must be reverse-DNS names (schema) |
 | `bad-hash.oa.json.gz` | the `bad-hash` document, gzipped: readers decompress first (detected by magic bytes), then reject it (schema) |
+| `duplicate-tag-name.oa.json` | tag registry names must be unique (semantic) |
+| `track-number-over-total.oa.json` | track_number must not exceed track_total (semantic) |
+| `year-differs-from-release-date.oa.json` | year must equal the year of release_date (semantic) |
+| `tempo-out-of-range.oa.json` | analysis.tempo.bpm must be between 20 and 999 (schema) |
