@@ -91,6 +91,9 @@ fn compare(a: &Value, b: &Value, unit_id: usize, native: &str, seen: &mut Seen) 
     for (p, x) in &fa {
         let kind = match fb.get(p) {
             None => "dropped",
+            // `source` says which app a block was imported from, so it changes on every
+            // write for another app; it is provenance, not data.
+            Some(_) if p.ends_with(".source.app") || p.ends_with(".source.app_version") => continue,
             Some(y) if !same(x, y) => "changed",
             _ => continue,
         };

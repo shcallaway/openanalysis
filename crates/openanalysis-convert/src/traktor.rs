@@ -394,7 +394,9 @@ fn read_cue(c: Node, info: &FileInfo, app: &Option<String>) -> Result<Option<Cue
         extra.insert("TYPE".into(), c.attribute("TYPE").unwrap_or("").into());
     }
     for a in c.attributes() {
-        if !["NAME", "TYPE", "START", "LEN", "HOTCUE"].contains(&a.name()) {
+        // REPEATS -1 is what the writer emits anyway.
+        let default = a.name() == "REPEATS" && a.value() == "-1";
+        if !["NAME", "TYPE", "START", "LEN", "HOTCUE"].contains(&a.name()) && !default {
             extra.insert(a.name().into(), a.value().into());
         }
     }
@@ -595,7 +597,21 @@ fn read_entry(
             locked: None,
             source: Some(source(app)),
         });
-        grid_cue = Some(Value::Object(first.1));
+        // Attributes the writer would emit anyway are not kept.
+        let mut m = first.1;
+        for (k, d) in [
+            ("NAME", "AutoGrid"),
+            ("DISPL_ORDER", "0"),
+            ("TYPE", "4"),
+            ("LEN", "0"),
+            ("REPEATS", "-1"),
+            ("HOTCUE", "0"),
+        ] {
+            if m.get(k).and_then(Value::as_str) == Some(d) {
+                m.remove(k);
+            }
+        }
+        grid_cue = (!m.is_empty()).then_some(Value::Object(m));
     } else if let Some(first) = rest.next() {
         // Anchors without a usable tempo: kept as written, in ext.
         let mut m = first.1;
@@ -650,6 +666,23 @@ fn read_entry(
         }
     });
 
+    // DISPL_ORDER is the cue's place in the list the writer emits (grid markers first).
+    let base = usize::from(grid.is_some()) + grid_extra.len();
+    for (i, c) in cues.iter_mut().enumerate() {
+        if let Some(Value::Object(m)) = c.ext.as_mut().and_then(|e| e.get_mut(EXT_KEY)) {
+            if m.get("DISPL_ORDER").and_then(Value::as_str) == Some(&(base + i).to_string()) {
+                m.remove("DISPL_ORDER");
+            }
+        }
+        if c.ext
+            .as_ref()
+            .and_then(|e| e.get(EXT_KEY))
+            .and_then(Value::as_object)
+            .is_some_and(Map::is_empty)
+        {
+            c.ext = None;
+        }
+    }
     for el in [
         "ENTRY",
         "LOCATION",
@@ -1043,11 +1076,16 @@ fn single_tempo(g: &Grid) -> Option<Single> {
     let (lo, hi) = tempos
         .iter()
         .fold((f64::MAX, f64::MIN), |(lo, hi), t| (lo.min(*t), hi.max(*t)));
+    // After the last marker the original keeps its own tempo; one tempo for the whole track
+    // puts each beat of the next 32 a little later or earlier than that.
+    let last = segment_bpm(g, g.markers.len() - 1).unwrap_or(bpm);
+    let drift32 = 32.0 * (60.0 / last - 60.0 / bpm).abs() * 1000.0;
     let approx = (g.markers.len() > 1 && (worst > 0.0005 || hi - lo > 0.005)).then(|| {
         format!(
             "variable-tempo grid ({} markers, {lo:.2} to {hi:.2} BPM): Traktor holds one tempo, \
-             written as {bpm:.2} BPM from the first marker; the last marker is {:.0} ms off the \
-             original beat and later beats drift further",
+             so it is written as {bpm:.2} BPM from the first marker and the tempo changes are \
+             lost; the last marker sits {:.0} ms off, and every 32 beats after it drift \
+             another {drift32:.0} ms",
             g.markers.len(),
             worst * 1000.0
         )
