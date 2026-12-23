@@ -9,6 +9,7 @@ pub mod probe;
 pub mod rekordbox;
 pub mod report;
 mod run;
+pub mod serato;
 
 pub use probe::{Ctx, FileInfo, HeaderCase};
 pub use run::{run, Options};
@@ -17,7 +18,7 @@ use openanalysis::Document;
 use std::path::Path;
 
 /// Adapter names accepted by `--from` and `--to`.
-pub const ADAPTERS: &[&str] = &["rekordbox-xml"];
+pub const ADAPTERS: &[&str] = &["rekordbox-xml", "serato"];
 
 /// Something the converter skipped or changed, and why.
 #[derive(Debug, Clone)]
@@ -53,6 +54,7 @@ pub trait Adapter {
 pub fn adapter(name: &str) -> Option<Box<dyn Adapter>> {
     match name {
         "rekordbox-xml" => Some(Box::new(rekordbox::RekordboxXml)),
+        "serato" => Some(Box::new(serato::Serato)),
         _ => None,
     }
 }

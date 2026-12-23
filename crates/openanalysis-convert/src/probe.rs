@@ -55,6 +55,11 @@ impl Ctx {
         }
     }
 
+    /// Records what is known about a file this run wrote, so reading it back does not hash it again.
+    pub fn prime(&mut self, path: &Path, info: FileInfo) {
+        self.cache.insert(path.to_path_buf(), Ok(info));
+    }
+
     pub fn info(&mut self, path: &Path) -> Result<FileInfo, String> {
         if let Some(hit) = self.cache.get(path) {
             return hit.clone();
