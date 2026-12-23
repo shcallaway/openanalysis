@@ -185,7 +185,7 @@ fn parse_colour(s: &str) -> Option<String> {
         .then(|| format!("#{}", h.to_ascii_lowercase()))
 }
 
-fn colour_text(c: &String) -> Option<String> {
+fn colour_text(c: &str) -> Option<String> {
     Some(format!(
         "0x{}",
         c.trim_start_matches('#').to_ascii_uppercase()
@@ -463,6 +463,7 @@ fn read_track(
     let info = ctx.info(&file_url_to_path(loc)).map_err(skip)?;
     let mut a = Attrs::new(n);
     a.used.insert("Location");
+    a.used.insert("Size");
     let track_id = a.text("TrackID");
     let rate = a.get(
         "SampleRate",
@@ -503,7 +504,7 @@ fn read_track(
         disc_total: disc.and_then(|p| p.1),
         comment: a.text("Comments"),
         rating,
-        color: a.get("Colour", parse_colour, colour_text),
+        color: a.get("Colour", parse_colour, |c| colour_text(c)),
         date_added: a.get("DateAdded", parse_date_added, |d| Some(d[..10].to_string())),
         play_count: a.get(
             "PlayCount",
@@ -553,11 +554,17 @@ fn read_track(
         note(&g);
     }
     let mut extra_late: Vec<(&str, String)> = Vec::new();
+    let derived_avg = grid
+        .as_ref()
+        .and_then(|g| openanalysis::grid::display_bpm(g, None))
+        .map(|b| format!("{b:.2}"));
     let tempo = match (&grid, avg.map(|s| (s, s.trim().parse::<f64>().ok()))) {
         (None, Some((_, Some(b)))) if (20.0..=999.0).contains(&b) => Some(Tempo {
             bpm: b,
             source: Some(source(app)),
         }),
+        // With a grid, AverageBpm is the grid's own display tempo: the writer derives it again.
+        (Some(_), Some((s, _))) if derived_avg.as_deref() == Some(s) => None,
         (_, Some((s, _))) => {
             extra_late.push(("AverageBpm", s.to_string()));
             None
@@ -874,7 +881,7 @@ impl Adapter for RekordboxXml {
 
 // ---- write ----------------------------------------------------------------------------
 
-fn block<'a>(ext: &'a Option<Map<String, Value>>) -> Option<&'a Map<String, Value>> {
+fn block(ext: &Option<Map<String, Value>>) -> Option<&Map<String, Value>> {
     ext.as_ref()?.get(EXT_KEY)?.as_object()
 }
 
@@ -979,8 +986,13 @@ fn track_xml(t: &Track, track_id: u64, info: &FileInfo, out: &mut Vec<String>) {
     set(&mut vals, "Label", md.label.clone());
     set(&mut vals, "Comments", md.comment.clone());
     set(&mut vals, "Size", Some(info.size_bytes.to_string()));
-    let kind = kind_text(info.container, &info.path.to_string_lossy());
-    set(&mut vals, "Kind", kind);
+    if !vals.iter().any(|(k, _)| k == "Kind") {
+        set(
+            &mut vals,
+            "Kind",
+            kind_text(info.container, &info.path.to_string_lossy()),
+        );
+    }
     let pair = |n: Option<u32>, t: Option<u32>| (n, t);
     set(
         &mut vals,
@@ -1029,19 +1041,15 @@ fn track_xml(t: &Track, track_id: u64, info: &FileInfo, out: &mut Vec<String>) {
     set(
         &mut vals,
         "Rating",
-        pick(
-            raw,
-            "Rating",
-            &md.rating,
-            |s| parse_rating(s),
-            |r| r.map(|v| (v as u32 * 51).to_string()),
-        ),
+        pick(raw, "Rating", &md.rating, parse_rating, |r| {
+            r.map(|v| (v as u32 * 51).to_string())
+        }),
     );
     if let Some(c) = &md.color {
         set(
             &mut vals,
             "Colour",
-            pick(raw, "Colour", c, parse_colour, colour_text),
+            pick(raw, "Colour", c, parse_colour, |c| colour_text(c)),
         );
     }
     let an = t.analysis.as_ref();

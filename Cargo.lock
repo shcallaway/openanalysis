@@ -634,6 +634,7 @@ name = "openanalysis-vectors"
 version = "1.0.0"
 dependencies = [
  "openanalysis",
+ "openanalysis-convert",
  "serde_json",
  "symphonia",
 ]

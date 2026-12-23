@@ -59,6 +59,30 @@ let report = openanalysis::validate_str(&text, openanalysis::Layout::Auto);
 for e in &report.errors { eprintln!("{e}"); }
 ```
 
+## Convert
+
+`openanalysis convert` turns an app's library file into an OpenAnalysis document and back. One adapter per app format; Rekordbox XML is the first.
+
+```sh
+openanalysis convert rekordbox.xml --from rekordbox-xml -o library.oa.json
+openanalysis convert library.oa.json --to rekordbox-xml -o rekordbox.xml
+openanalysis convert rekordbox.xml --from rekordbox-xml --ids-from old.oa.json -o library.oa.json
+```
+
+- `--from` is needed unless the input ends in `.oa.json`; `--to` unless `-o` does. Run it on the machine that holds the audio: the converter hashes each file, and a track whose file is missing is skipped and listed.
+- `--ids-from` keeps the track and collection `id`s of an earlier document, matched by Rekordbox `TrackID`, then by audio hash. An ambiguous hash match is reported, not guessed.
+- Every run prints a loss report on stderr. After a write, the converter reads the file back with the same adapter and lists every field that changed or disappeared, by path, with track counts.
+- It exits 1 when the input cannot be read or the output is not valid, and writes only the `-o` file.
+
+```text
+$ openanalysis convert examples/rekordbox/library.xml --from rekordbox-xml -o library.oa.json
+read: 5 of 6 tracks, 1 skipped
+skipped tracks: 1
+  Missing - Not on this disk: audio file not found: /nonexistent/My Music/Café.mp3
+```
+
+Rekordbox's own exports are only the XML you get from File > Export Collection. `vectors/REKORDBOX-TIMING.md` is the checklist for measuring its timing against the click vectors.
+
 ## How it works
 
 | Path | What |
@@ -68,7 +92,8 @@ for e in &report.errors { eprintln!("{e}"); }
 | `schema/` | JSON Schema 2020-12: `document`, `track` (sidecar layout) and `library` (library layout) |
 | `examples/` | Valid documents; `examples/invalid/` holds documents that MUST be rejected |
 | `crates/openanalysis` | Rust library: serde types, schema check, semantic checks, round-trip check |
-| `crates/openanalysis-cli` | The `openanalysis` command-line validator |
+| `crates/openanalysis-cli` | The `openanalysis` command-line tool: `validate`, `hash`, `convert` |
+| `crates/openanalysis-convert` | Library behind `convert`: the Rekordbox XML adapter, the loss report, id reuse |
 
 - One document type, two layouts. A **sidecar** holds one track and sits next to the audio as `<audio file name>.oa.json` (for example `Drop.mp3.oa.json`). A **library** file holds many tracks plus the crate (folder and playlist) tree, in any `*.oa.json` file.
 - Tracks are identified by a minted UUID, with `audio_sha256` (hash of the audio stream, so tag edits do not change it) as evidence.
@@ -103,6 +128,8 @@ Full examples: [`examples/Drop.mp3.oa.json`](examples/Drop.mp3.oa.json) (tempo c
 - It defines and validates the format. It does not analyze audio: nothing here detects beats, keys or cues.
 - `hash` covers MP3, FLAC, WAV, AIFF and MP4/M4A. Fragmented MP4 is not covered.
 - The validator is Rust only. Other languages can use the JSON Schema in `schema/`, which cannot express every rule (marker order, cue ranges and crate references are checked by the validator).
+- `convert` reads and writes Rekordbox XML only. It does not read Rekordbox's `master.db` or OneLibrary (encrypted), does not write USB sticks (`export.pdb`), and does not analyse audio. Rekordbox's timing offsets are not measured yet: until `vectors/RESULTS.md` says otherwise, cue and grid positions can be off by up to a few tens of milliseconds on MP3s without a LAME header and on M4A files.
+- `convert` omits `audio.duration`, because XML has only whole seconds. A track with a missing or unreadable audio file is skipped.
 - The spec has not been published as a release yet, so details can still change without a version bump.
 
 ## Development
@@ -112,6 +139,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo build --workspace
 scripts/smoke.sh
+scripts/smoke-convert.sh
 cargo run -q -p openanalysis-vectors -- check vectors
 ```
 
