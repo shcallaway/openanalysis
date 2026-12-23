@@ -1,4 +1,4 @@
-//! `openanalysis validate <file...>`
+//! `openanalysis validate <file...>` and `openanalysis hash <audio...>`
 
 use clap::{Parser, Subcommand, ValueEnum};
 use openanalysis::{validate_bytes, Layout};
@@ -29,6 +29,12 @@ enum Command {
         #[arg(short, long)]
         quiet: bool,
     },
+    /// Print the tag-proof `audio_sha256` of audio files as `<hash>  <path>`.
+    Hash {
+        /// MP3, FLAC, WAV, AIFF or MP4/M4A files.
+        #[arg(required = true)]
+        files: Vec<String>,
+    },
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -58,13 +64,34 @@ fn read(path: &str) -> std::io::Result<Vec<u8>> {
     }
 }
 
+fn hash(files: &[String]) -> ExitCode {
+    let mut failed = 0usize;
+    for path in files {
+        match openanalysis::hash::audio_sha256(path) {
+            Ok(h) => println!("{h}  {path}"),
+            Err(e) => {
+                eprintln!("error: {path}: {e}");
+                failed += 1;
+            }
+        }
+    }
+    if failed > 0 {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
 fn main() -> ExitCode {
     let Cli { command } = Cli::parse();
-    let Command::Validate {
-        files,
-        layout,
-        quiet,
-    } = command;
+    let (files, layout, quiet) = match command {
+        Command::Validate {
+            files,
+            layout,
+            quiet,
+        } => (files, layout, quiet),
+        Command::Hash { files } => return hash(&files),
+    };
     let mut failed = 0usize;
     for path in &files {
         let bytes = match read(path) {
