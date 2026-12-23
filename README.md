@@ -116,7 +116,7 @@ openanalysis convert rekordbox.xml --from rekordbox-xml --to serato -o /Volumes/
 
 - **Reading** takes the `_Serato_` folder (or the folder holding it) and never writes.
 - **Writing never edits your audio files.** `-o` must be a new or empty folder or drive root. The tool copies each audio file there, adds Serato's data to the copy, and checks the copy before it counts: same `audio_sha256` as the original, every non-Serato tag item unchanged, the Serato data reads back as written. A copy that fails is deleted, listed, and the run exits 1. Crates and `database V2` are written last. Redo a run by erasing the output; there is no merge and no overwrite. The drive needs room for a second copy of the audio.
-- MP3, AIFF, FLAC and M4A are written. WAV and Ogg tracks are skipped and listed. A file whose tags the tool cannot read and write back unchanged (for example a damaged ID3 frame) fails the check and is listed, never repaired. An ID3v2.3 tag that holds 2.4-only frames such as TDRC is written back as ID3v2.4 so no frame changes; the run says how many.
+- MP3, AIFF, WAV, FLAC and M4A are written; Ogg tracks are skipped and listed. The tool touches only Serato's own items: it splices the Serato `GEOB` frames (MP3, AIFF, and WAV's `id3 ` chunk), Vorbis comments (FLAC) or `com.serato.dj` atoms (M4A) into the copy's existing tag at the byte level. Every other frame and atom is kept byte for byte and never parsed, the ID3 version stays as it was (an ID3v2.3 tag stays 2.3), and APE and ID3v1 trailers are untouched, so files whose tags other software rejects (a bad APE tag, a TDRC with a bad month, a truncated POPM) are written like any other. A file the tool still cannot splice (for example an ID3v2.2 tag) fails the check and is listed with the reason.
 - Grid positions and tempos are stored by Serato as 32-bit floats, so they come back rounded at the sixth digit; the loss report shows it.
 - Serato has no memory cues, no bar positions and no phrases; a cue without a pad takes a free one (8 pads), more than 8 are dropped, and these show in the loss report. Crate order is not kept (Serato sorts them).
 
@@ -184,6 +184,7 @@ cargo build --workspace
 scripts/smoke.sh
 scripts/smoke-convert.sh
 scripts/smoke-serato.sh
+scripts/smoke-serato-damaged.sh
 scripts/smoke-convert-traktor.sh
 scripts/smoke-convert-virtualdj.sh
 scripts/smoke-convert-xml-safe.sh
