@@ -21,7 +21,13 @@ use openanalysis::Document;
 use std::path::Path;
 
 /// Adapter names accepted by `--from` and `--to`.
-pub const ADAPTERS: &[&str] = &["rekordbox-xml", "serato", "traktor-nml", "virtualdj", "mixxx"];
+pub const ADAPTERS: &[&str] = &[
+    "rekordbox-xml",
+    "serato",
+    "traktor-nml",
+    "virtualdj",
+    "mixxx",
+];
 
 /// Something the converter skipped or changed, and why.
 #[derive(Debug, Clone)]
