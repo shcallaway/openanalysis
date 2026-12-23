@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `openanalysis convert`: Rekordbox XML to and from OpenAnalysis, with `--ids-from` and a measured loss report (new crate `openanalysis-convert`). Rekordbox's timing offsets are unmeasured until `vectors/REKORDBOX-TIMING.md` has been run.
+- `openanalysis convert --from/--to serato`: reads `_Serato_` (database, crates, cues, loops, grids) and writes verified copies of MP3, AIFF, FLAC and M4A files with Serato's data, never touching the originals. Timing is unmeasured until `vectors/SERATO-TIMING.md` has been run.
 
 ## v1.0.0 — 2026-12-23
 

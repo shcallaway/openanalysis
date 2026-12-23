@@ -981,10 +981,11 @@ fn write_library(doc: &Document, output: &Path, ctx: &mut Ctx) -> Result<WriteOu
             Ok(()) => {
                 let mut copy = info.clone();
                 copy.path = dest;
-                ctx.prime(&copy.path.clone(), copy);
+                copy.size_bytes = fs::metadata(&copy.path).map_or(info.size_bytes, |m| m.len());
                 let rel_s = rel_string(rel);
-                db_paths.insert(t.id.as_str(), rel_s.clone());
-                rows.push(db_row(t, info, &rel_s));
+                rows.push(db_row(t, &copy, &rel_s));
+                ctx.prime(&copy.path.clone(), copy);
+                db_paths.insert(t.id.as_str(), rel_s);
                 written.push(*i);
             }
             Err(why) => failures.push(Note {

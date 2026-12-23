@@ -37,3 +37,16 @@ Decoders: symphonia 0.5.5 (gapless on); ffmpeg 8.0.1; CoreAudio on macOS 26.2.
 | MP4, neither | 0 |
 
 Not covered by DJC's table, so most likely to be wrong: MP3 with only an `iTunSMPB` (the spec removes priming + 529; the table says 529) and an MP3 whose extension is trusted only by its CRC. Once the XML is exported, `cargo run -p openanalysis-vectors -- rekordbox vectors/rekordbox-clicks.xml vectors` prints the measured offset per file (assumed offset plus the residual); replace this section with that table. A cue placed by hand carries its own placement error, so round each measurement to the nearest offset the header explains.
+
+## Serato
+
+**UNMEASURED.** Serato's offsets from `gapless-v1` have not been measured: the timing session in `vectors/SERATO-TIMING.md` is skipped for now. `openanalysis-convert` uses Mixxx's `guessTimingOffsetMillis` where it applies (`crates/openanalysis-convert/src/serato/mod.rs`, `offset_ms`). Mixxx's numbers are relative to CoreAudio, whose clock equals `gapless-v1` on every vector above; Serato's position = spec position minus the offset.
+
+| File | Assumed Serato offset (ms) | Status |
+|---|---|---|
+| MP3, Xing/Info frame with a trusted LAME extension | 12 | UNMEASURED; guessed to be Mixxx's case A |
+| MP3, any other header | 60 | UNMEASURED; guessed to be Mixxx's cases C and D. Mixxx also has a 40 ms case B that the probe cannot tell apart |
+| FLAC, AIFF, WAV, Ogg | 0 | UNMEASURED; Mixxx applies nothing |
+| M4A (every header case) | 0 | UNMEASURED; Mixxx applies nothing |
+
+The session decides the real numbers and whether `HeaderCase` needs a split for MP3 (Mixxx tells four cases apart, the probe two).

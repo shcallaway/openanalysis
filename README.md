@@ -61,7 +61,7 @@ for e in &report.errors { eprintln!("{e}"); }
 
 ## Convert
 
-`openanalysis convert` turns an app's library file into an OpenAnalysis document and back. One adapter per app format; Rekordbox XML is the first.
+`openanalysis convert` turns an app's library file into an OpenAnalysis document and back. One adapter per app format: Rekordbox XML and Serato so far.
 
 ```sh
 openanalysis convert rekordbox.xml --from rekordbox-xml -o library.oa.json
@@ -83,6 +83,21 @@ skipped tracks: 1
 
 Rekordbox's own exports are only the XML you get from File > Export Collection. `vectors/REKORDBOX-TIMING.md` is the checklist for measuring its timing against the click vectors.
 
+### Serato
+
+Serato keeps cues, loops, grids and the track colour inside each audio file (in the tag area, which differs by file type), the track list in `_Serato_/database V2` and the crates in `_Serato_/Subcrates`.
+
+```sh
+openanalysis convert ~/Music/_Serato_ --from serato -o library.oa.json
+openanalysis convert library.oa.json --to serato -o /Volumes/SERATO
+openanalysis convert rekordbox.xml --from rekordbox-xml --to serato -o /Volumes/SERATO
+```
+
+- **Reading** takes the `_Serato_` folder (or the folder holding it) and never writes.
+- **Writing never edits your audio files.** `-o` must be a new or empty folder or drive root. The tool copies each audio file there, adds Serato's data to the copy, and checks the copy before it counts: same `audio_sha256` as the original, every non-Serato tag item unchanged, the Serato data reads back as written. A copy that fails is deleted, listed, and the run exits 1. Crates and `database V2` are written last. Redo a run by erasing the output; there is no merge and no overwrite. The drive needs room for a second copy of the audio.
+- MP3, AIFF, FLAC and M4A are written. WAV and Ogg tracks are skipped and listed.
+- Serato has no memory cues, no bar positions and no phrases; a cue without a pad takes a free one (8 pads), more than 8 are dropped, and these show in the loss report. Crate order is not kept (Serato sorts them).
+
 ## How it works
 
 | Path | What |
@@ -93,7 +108,7 @@ Rekordbox's own exports are only the XML you get from File > Export Collection. 
 | `examples/` | Valid documents; `examples/invalid/` holds documents that MUST be rejected |
 | `crates/openanalysis` | Rust library: serde types, schema check, semantic checks, round-trip check |
 | `crates/openanalysis-cli` | The `openanalysis` command-line tool: `validate`, `hash`, `convert` |
-| `crates/openanalysis-convert` | Library behind `convert`: the Rekordbox XML adapter, the loss report, id reuse |
+| `crates/openanalysis-convert` | Library behind `convert`: the Rekordbox XML and Serato adapters, the loss report, id reuse |
 
 - One document type, two layouts. A **sidecar** holds one track and sits next to the audio as `<audio file name>.oa.json` (for example `Drop.mp3.oa.json`). A **library** file holds many tracks plus the crate (folder and playlist) tree, in any `*.oa.json` file.
 - Tracks are identified by a minted UUID, with `audio_sha256` (hash of the audio stream, so tag edits do not change it) as evidence.
@@ -128,7 +143,8 @@ Full examples: [`examples/Drop.mp3.oa.json`](examples/Drop.mp3.oa.json) (tempo c
 - It defines and validates the format. It does not analyze audio: nothing here detects beats, keys or cues.
 - `hash` covers MP3, FLAC, WAV, AIFF and MP4/M4A. Fragmented MP4 is not covered.
 - The validator is Rust only. Other languages can use the JSON Schema in `schema/`, which cannot express every rule (marker order, cue ranges and crate references are checked by the validator).
-- `convert` reads and writes Rekordbox XML only. It does not read Rekordbox's `master.db` or OneLibrary (encrypted), does not write USB sticks (`export.pdb`), and does not analyse audio. Rekordbox's timing offsets are not measured yet: until `vectors/RESULTS.md` says otherwise, cue and grid positions can be off by up to a few tens of milliseconds on MP3s without a LAME header and on M4A files.
+- `convert` reads and writes Rekordbox XML and Serato. It does not read Rekordbox's `master.db` or OneLibrary (encrypted), does not write USB sticks (`export.pdb`), and does not analyse audio. Rekordbox's timing offsets are not measured yet: until `vectors/RESULTS.md` says otherwise, cue and grid positions can be off by up to a few tens of milliseconds on MP3s without a LAME header and on M4A files.
+- Serato's timing offsets are not measured either (MP3 only, from Mixxx's numbers, UNMEASURED); Serato cue colours are written as stored, not snapped to Serato's palette; Serato's own re-analysis of a copy on first load is unchecked. `vectors/SERATO-TIMING.md` is the checklist.
 - `convert` omits `audio.duration`, because XML has only whole seconds. A track with a missing or unreadable audio file is skipped.
 - The spec has not been published as a release yet, so details can still change without a version bump.
 
@@ -140,6 +156,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo build --workspace
 scripts/smoke.sh
 scripts/smoke-convert.sh
+scripts/smoke-serato.sh
 cargo run -q -p openanalysis-vectors -- check vectors
 ```
 
