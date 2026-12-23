@@ -12,70 +12,99 @@ AAC, opusenc 0.2). Re-running may change bytes but must not change the expected 
 
 import json
 import math
-import os
 import shutil
 import struct
 import subprocess
 import tempfile
 import wave
+from collections.abc import Iterator
+from pathlib import Path
+from typing import NamedTuple
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = Path(__file__).resolve().parent
 CLICK_SECONDS = [0.05, 0.5, 1.0, 1.5]
 DURATION_S = 2.0
 BURST = 129
+BOX_HEADER = 8
+STEREO = 2
+MOOV_FIRST = "expected moov after mdat"
 
 
-def write_source(path, rate):
-    n = int(round(DURATION_S * rate))
+class Source(NamedTuple):
+    """A generated source file: sample rate, click sample positions, length in samples."""
+
+    rate: int
+    clicks: list[int]
+    n: int
+
+
+def write_source(path: Path, rate: int) -> Source:
+    n = round(DURATION_S * rate)
     pcm = [0.0] * n
-    clicks = [int(round(t * rate)) for t in CLICK_SECONDS]
+    clicks = [round(t * rate) for t in CLICK_SECONDS]
     for c in clicks:
         for k in range(-(BURST // 2), BURST // 2 + 1):
             w = 0.5 * (1 + math.cos(math.pi * k / (BURST // 2 + 1)))
             pcm[c + k] += 0.8 * w * math.sin(2 * math.pi * 2000 * k / rate)
-    with wave.open(path, "wb") as f:
-        f.setnchannels(2)
+    with wave.open(str(path), "wb") as f:
+        f.setnchannels(STEREO)
         f.setsampwidth(2)
         f.setframerate(rate)
         f.writeframes(
-            b"".join(struct.pack("<hh", s := int(round(v * 32767)), s) for v in pcm)
+            b"".join(struct.pack("<hh", s := round(v * 32767), s) for v in pcm)
         )
-    return clicks, n
+    return Source(rate, clicks, n)
 
 
-def run(*cmd):
-    subprocess.run(
-        cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+def run(*cmd: str | Path) -> None:
+    exe = shutil.which(str(cmd[0]))
+    if exe is None:
+        raise FileNotFoundError(cmd[0])
+    _ = subprocess.run(
+        [exe, *map(str, cmd[1:])],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
 
 
 # --- minimal MP4 box editing (for the iTunSMPB-only vector) -------------------------
-def boxes(buf, start=0, end=None):
+def boxes(
+    buf: bytes | bytearray, start: int = 0, end: int | None = None
+) -> Iterator[tuple[str, int, int]]:
     end = len(buf) if end is None else end
     i = start
-    while i + 8 <= end:
-        size, typ = struct.unpack(">I4s", buf[i : i + 8])
+    while i + BOX_HEADER <= end:
+        size, typ = struct.unpack(">I4s", buf[i : i + BOX_HEADER])
         yield typ.decode("latin1"), i, size
         i += size
 
 
-def find(buf, path, start=0, end=None):
+def find(
+    buf: bytes | bytearray,
+    path: list[str],
+    start: int = 0,
+    end: int | None = None,
+) -> tuple[int, int]:
     """Return (offset, size) of the box at `path` (list of types)."""
     for typ, off, size in boxes(buf, start, end):
         if typ == path[0]:
             if len(path) == 1:
                 return off, size
-            inner = off + 8 + (4 if typ == "meta" else 0)
+            inner = off + BOX_HEADER + (4 if typ == "meta" else 0)
             return find(buf, path[1:], inner, off + size)
     raise KeyError(path)
 
 
-def to_itunsmpb_only(src, dst, priming, padding, total):
-    buf = bytearray(open(src, "rb").read())
+def to_itunsmpb_only(
+    src: Path, dst: Path, priming: int, padding: int, total: int
+) -> None:
+    buf = bytearray(src.read_bytes())
     # moov must follow mdat so chunk offsets stay valid.
-    moov_off, moov_size = find(buf, ["moov"])
+    moov_off, _ = find(buf, ["moov"])
     mdat_off, _ = find(buf, ["mdat"])
-    assert mdat_off < moov_off, "expected moov after mdat"
+    if mdat_off >= moov_off:
+        raise ValueError(MOOV_FIRST)
     # drop the edit list
     trak_off, trak_size = find(buf, ["moov", "trak"])
     edts_off, edts_size = find(buf, ["edts"], trak_off + 8, trak_off + trak_size)
@@ -85,39 +114,45 @@ def to_itunsmpb_only(src, dst, priming, padding, total):
             ">I", buf, off, struct.unpack_from(">I", buf, off)[0] - edts_size
         )
     # add the iTunSMPB atom to ilst
-    moov_off, moov_size = find(buf, ["moov"])
     ilst_off, ilst_size = find(buf, ["moov", "udta", "meta", "ilst"])
-    text = (
-        " 00000000 %08X %08X %016X 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000"
-        % (priming, padding, total)
-    )
+    zeros = " 00000000" * 8
+    text = f" 00000000 {priming:08X} {padding:08X} {total:016X}{zeros}"
 
-    def box(t, payload):
-        return struct.pack(">I4s", 8 + len(payload), t) + payload
+    def box(t: bytes, payload: bytes) -> bytes:
+        return struct.pack(">I4s", BOX_HEADER + len(payload), t) + payload
 
     mean = box(b"mean", b"\0\0\0\0" + b"com.apple.iTunes")
     name = box(b"name", b"\0\0\0\0" + b"iTunSMPB")
     data = box(b"data", struct.pack(">II", 1, 0) + text.encode())
     atom = box(b"----", mean + name + data)
     buf[ilst_off + ilst_size : ilst_off + ilst_size] = atom
-    for path in (
+    for box_path in (
         ["moov"],
         ["moov", "udta"],
         ["moov", "udta", "meta"],
         ["moov", "udta", "meta", "ilst"],
     ):
-        off, size = find(buf, path)
+        off, size = find(buf, box_path)
         struct.pack_into(">I", buf, off, size + len(atom))
-    open(dst, "wb").write(buf)
+    _ = dst.write_bytes(buf)
 
 
-def expected(name, fmt, rate, clicks, n, spec_clicks, spec_len, note, tol, **extra):
-    d = {
+def expected(
+    name: str,
+    fmt: str,
+    src: Source,
+    spec_clicks: list[int],
+    spec_len: int | None,
+    note: str,
+    tol: int,
+    **extra: int,
+) -> dict[str, object]:
+    d: dict[str, object] = {
         "file": name,
         "format": fmt,
-        "sample_rate": rate,
-        "channels": 2,
-        "source_click_samples": clicks,
+        "sample_rate": src.rate,
+        "channels": STEREO,
+        "source_click_samples": src.clicks,
         "spec_click_samples": spec_clicks,
         "spec_length_samples": spec_len,
         "tolerance_samples": tol,
@@ -127,30 +162,23 @@ def expected(name, fmt, rate, clicks, n, spec_clicks, spec_len, note, tol, **ext
     return d
 
 
-def main():
-    tmp = tempfile.mkdtemp()
+def main() -> None:
+    tmp = Path(tempfile.mkdtemp())
     try:
-        src44 = os.path.join(tmp, "src44.wav")
-        src48 = os.path.join(tmp, "src48.wav")
-        c44, n44 = write_source(src44, 44100)
-        c48, n48 = write_source(src48, 48000)
-        out = []
+        src44 = tmp / "src44.wav"
+        src48 = tmp / "src48.wav"
+        s44 = write_source(src44, 44100)
+        s48 = write_source(src48, 48000)
+        c44, n44 = s44.clicks, s44.n
+        out: list[dict[str, object]] = []
 
-        def put(name):
-            return os.path.join(HERE, name)
+        def put(name: str) -> Path:
+            return HERE / name
 
-        shutil.copy(src44, put("click-44k.wav"))
-        out.append(
-            expected(
-                "click-44k.wav", "wav", 44100, c44, n44, c44, n44, "No trimming.", 2
-            )
-        )
+        _ = shutil.copy(src44, put("click-44k.wav"))
+        out.append(expected("click-44k.wav", "wav", s44, c44, n44, "No trimming.", 2))
         run("flac", "-s", "-f", "-o", put("click-44k.flac"), src44)
-        out.append(
-            expected(
-                "click-44k.flac", "flac", 44100, c44, n44, c44, n44, "No trimming.", 2
-            )
-        )
+        out.append(expected("click-44k.flac", "flac", s44, c44, n44, "No trimming.", 2))
 
         # LAME writes a Xing/Info + LAME tag: encoder delay 576, padding recorded.
         run("lame", "--quiet", "-b", "192", src44, put("click-lame-header.mp3"))
@@ -158,9 +186,7 @@ def main():
             expected(
                 "click-lame-header.mp3",
                 "mp3",
-                44100,
-                c44,
-                n44,
+                s44,
                 c44,
                 n44,
                 "LAME tag present: delay 576 + 529 decoder delay removed (1105); end padding removed.",
@@ -174,13 +200,13 @@ def main():
             expected(
                 "click-no-header.mp3",
                 "mp3",
-                44100,
-                c44,
-                n44,
+                s44,
                 [c + 576 for c in c44],
                 None,
-                "No Xing/LAME frame: spec removes only the 529 decoder delay, so the 576-sample "
-                "encoder delay stays and each click lands 576 samples after its source position.",
+                (
+                    "No Xing/LAME frame: spec removes only the 529 decoder delay, so the 576-sample "
+                    + "encoder delay stays and each click lands 576 samples after its source position."
+                ),
                 48,
                 encoder_delay_unsignalled=576,
             )
@@ -205,9 +231,7 @@ def main():
             expected(
                 "click-aac-editlist.m4a",
                 "mp4",
-                44100,
-                c44,
-                n44,
+                s44,
                 c44,
                 n44,
                 "AAC-LC, edit list removes the 1024-sample priming.",
@@ -222,9 +246,7 @@ def main():
             expected(
                 "click-aac-itunsmpb.m4a",
                 "mp4",
-                44100,
-                c44,
-                n44,
+                s44,
                 c44,
                 n44,
                 "AAC-LC, no edit list; iTunSMPB atom carries priming 1024, padding and length.",
@@ -239,11 +261,9 @@ def main():
             expected(
                 "click-48k.opus",
                 "ogg",
-                48000,
-                c48,
-                n48,
-                c48,
-                n48,
+                s48,
+                s48.clicks,
+                s48.n,
                 "Opus, 48 kHz; pre-skip from the header is removed.",
                 48,
             )
@@ -255,25 +275,25 @@ def main():
             expected(
                 "click-aac-apple.m4a",
                 "mp4",
-                44100,
+                s44,
                 c44,
                 n44,
-                c44,
-                n44,
-                "AAC-LC from Apple's encoder (afconvert, macOS 26.2): no edit list, iTunSMPB priming 2112, "
-                "padding 824. Committed as made; generate.py does not recreate it.",
+                (
+                    "AAC-LC from Apple's encoder (afconvert, macOS 26.2): no edit list, iTunSMPB priming 2112, "
+                    + "padding 824. Committed as made; generate.py does not recreate it."
+                ),
                 48,
                 priming=2112,
                 itunsmpb_padding=824,
             )
         )
 
-        json.dump(
-            {"timeline": "gapless-v1", "clicks_seconds": CLICK_SECONDS, "vectors": out},
-            open(put("expected.json"), "w"),
-            indent=2,
-        )
-        open(put("expected.json"), "a").write("\n")
+        doc = {
+            "timeline": "gapless-v1",
+            "clicks_seconds": CLICK_SECONDS,
+            "vectors": out,
+        }
+        _ = put("expected.json").write_text(json.dumps(doc, indent=2) + "\n")
     finally:
         shutil.rmtree(tmp)
 
