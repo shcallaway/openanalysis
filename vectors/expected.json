@@ -158,6 +158,29 @@
       "spec_length_samples": 96000,
       "tolerance_samples": 48,
       "note": "Opus, 48 kHz; pre-skip from the header is removed."
+    },
+    {
+      "file": "click-aac-apple.m4a",
+      "format": "mp4",
+      "sample_rate": 44100,
+      "channels": 2,
+      "source_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_length_samples": 88200,
+      "tolerance_samples": 48,
+      "note": "AAC-LC from Apple's encoder (afconvert, macOS 26.2): no edit list, iTunSMPB priming 2112, padding 824. Committed as made; generate.py does not recreate it.",
+      "priming": 2112,
+      "itunsmpb_padding": 824
     }
   ]
 }

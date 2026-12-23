@@ -146,6 +146,13 @@ def main():
         out.append(expected("click-48k.opus", "ogg", 48000, c48, n48, c48, n48,
                             "Opus, 48 kHz; pre-skip from the header is removed.", 48))
 
+        # Made on macOS 26.2, not regenerated here: afconvert -f m4af -d aac -b 128000 click-44k.wav
+        # (Apple encoder: priming 2112, remainder 824, iTunSMPB atom, no edit list).
+        out.append(expected("click-aac-apple.m4a", "mp4", 44100, c44, n44, c44, n44,
+                            "AAC-LC from Apple's encoder (afconvert, macOS 26.2): no edit list, iTunSMPB priming 2112, "
+                            "padding 824. Committed as made; generate.py does not recreate it.", 48,
+                            priming=2112, itunsmpb_padding=824))
+
         json.dump({"timeline": "gapless-v1", "clicks_seconds": CLICK_SECONDS, "vectors": out},
                   open(put("expected.json"), "w"), indent=2)
         open(put("expected.json"), "a").write("\n")

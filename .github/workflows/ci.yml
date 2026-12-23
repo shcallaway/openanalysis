@@ -28,3 +28,5 @@ jobs:
         run: cargo build --workspace
       - name: Smoke run over examples
         run: scripts/smoke.sh
+      - name: Timing vectors (symphonia vs expected.json)
+        run: cargo run -q -p openanalysis-vectors -- check vectors

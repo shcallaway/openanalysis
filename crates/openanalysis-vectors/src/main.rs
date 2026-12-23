@@ -108,8 +108,8 @@ fn read_wav(path: &Path) -> Result<Pcm, String> {
             let mono = b[body..end]
                 .chunks_exact(2 * channels)
                 .map(|f| {
-                    f.chunks_exact(2)
-                        .map(|s| i16::from_le_bytes([s[0], s[1]]) as f32 / 32768.0)
+                    (0..channels)
+                        .map(|c| i16::from_le_bytes([f[2 * c], f[2 * c + 1]]) as f32 / 32768.0)
                         .sum::<f32>()
                         / channels as f32
                 })
