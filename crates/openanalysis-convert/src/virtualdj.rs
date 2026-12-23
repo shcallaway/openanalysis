@@ -1289,7 +1289,11 @@ fn write_all(doc: &Document, output: &Path, ctx: &mut Ctx) -> Result<WriteOutcom
     let folder = output.is_dir() || output.extension().is_none();
     if !folder {
         write_file(output, &db_text)?;
-        return Ok(WriteOutcome { written, skipped });
+        return Ok(WriteOutcome {
+            written,
+            skipped,
+            approximated: Vec::new(),
+        });
     }
     let lists = output.join("MyLists");
     if lists.is_dir() && std::fs::read_dir(&lists).is_ok_and(|mut d| d.next().is_some()) {
@@ -1313,5 +1317,9 @@ fn write_all(doc: &Document, output: &Path, ctx: &mut Ctx) -> Result<WriteOutcom
     if let Some(cs) = doc.collections.as_deref().filter(|c| !c.is_empty()) {
         write_lists(cs, &lists, &songs)?;
     }
-    Ok(WriteOutcome { written, skipped })
+    Ok(WriteOutcome {
+            written,
+            skipped,
+            approximated: Vec::new(),
+        })
 }
