@@ -277,6 +277,12 @@ def result_cell(m: Measurement | None, v: Vector) -> str:
     return s
 
 
+VIRTUALDJ_SECTION = """
+## VirtualDJ
+
+**UNMEASURED.** VirtualDJ's offsets from `gapless-v1` have not been measured with the click vectors. `openanalysis-convert` assumes none: a VirtualDJ position in seconds is a `gapless-v1` position for every container (`crates/openanalysis-convert/src/virtualdj.rs`, `to_gapless`). The only evidence is a third party's: Surco's measurements of VirtualDJ 8.5 on macOS (https://github.com/surco-app/surco, `docs/virtualdj-medidas.md`) found VirtualDJ's own analysis (`Scan Phase`, the automix `realStart` point) identical to within 0.11 ms across the same song as MP3, FLAC, WAV, AIFF and AAC/M4A, and its beat grid within 4.7 ms of Surco's in all five. That shows VirtualDJ treats the five containers alike; it does not show that its clock is `gapless-v1`, which is a claim about where time 0 sits in an MP3 or an AAC file. `vectors/VIRTUALDJ-TIMING.md` is the checklist that settles it.
+"""
+
 REKORDBOX_SECTION = """
 ## Rekordbox
 
@@ -339,7 +345,7 @@ def render(meas: list[Measurement], vectors: list[Vector]) -> str:
         + (f"; CoreAudio on macOS {', '.join(macs)}" if macs else "")
         + ".",
     ]
-    return "\n".join(lines) + "\n" + REKORDBOX_SECTION + TRAKTOR_SECTION
+    return "\n".join(lines) + "\n" + REKORDBOX_SECTION + TRAKTOR_SECTION + VIRTUALDJ_SECTION
 
 
 def main() -> None:

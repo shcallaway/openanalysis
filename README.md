@@ -61,7 +61,7 @@ for e in &report.errors { eprintln!("{e}"); }
 
 ## Convert
 
-`openanalysis convert` turns an app's library file into an OpenAnalysis document and back. `openanalysis convert` turns an app's library file into an OpenAnalysis document and back. One adapter per app format: Rekordbox XML, Traktor NML and Serato so far. Two adapters chain in one command, so a library goes from one app to the other through OpenAnalysis without an intermediate file.
+`openanalysis convert` turns an app's library file into an OpenAnalysis document and back. One adapter per app format: Rekordbox XML, Traktor NML, Serato and VirtualDJ so far. Two adapters chain in one command, so a library goes from one app to the other through OpenAnalysis without an intermediate file.
 
 ```sh
 openanalysis convert rekordbox.xml --from rekordbox-xml -o library.oa.json
@@ -69,10 +69,12 @@ openanalysis convert library.oa.json --to rekordbox-xml -o rekordbox.xml
 openanalysis convert rekordbox.xml --from rekordbox-xml --ids-from old.oa.json -o library.oa.json
 openanalysis convert collection.nml --from traktor-nml -o library.oa.json
 openanalysis convert rekordbox.xml --from rekordbox-xml --to traktor-nml -o collection.nml
+openanalysis convert ~/Documents/VirtualDJ --from virtualdj -o library.oa.json
+openanalysis convert library.oa.json --to virtualdj -o virtualdj-out
 ```
 
 - `--from` is needed unless the input ends in `.oa.json`; `--to` unless `-o` does. Run it on the machine that holds the audio: the converter hashes each file, and a track whose file is missing is skipped and listed.
-- `--ids-from` keeps the track and collection `id`s of an earlier document, matched by the app's own track id (Rekordbox `TrackID`; for Traktor, the file's `VOLUME` + `DIR` + `FILE` key), then by audio hash. An ambiguous hash match is reported, not guessed.
+- `--ids-from` keeps the track and collection `id`s of an earlier document, matched by the app's own track id (Rekordbox `TrackID`; for Traktor, the file's `VOLUME` + `DIR` + `FILE` key; for VirtualDJ, the file path), then by audio hash. An ambiguous hash match is reported, not guessed.
 - Every run prints a loss report on stderr. After a write, the converter reads the file back with the same adapter and lists every field that changed or disappeared, by path, with track counts.
 - When the app's format holds less than the document (a variable-tempo grid in Traktor, cue colours, phrases), the report says so: tracks written only approximately are listed one by one, and everything else shows as a measured diff. Another app's own data (`ext`) is one line per app.
 - It exits 1 when the input cannot be read or the output is not valid, and writes only the `-o` file.
@@ -84,7 +86,9 @@ skipped tracks: 1
   Missing - Not on this disk: audio file not found: /nonexistent/My Music/Café.mp3
 ```
 
-Rekordbox's own exports are only the XML you get from File > Export Collection. `vectors/REKORDBOX-TIMING.md` is the checklist for measuring its timing against the click vectors.
+**VirtualDJ** (`--from virtualdj`, `--to virtualdj`) reads `database.xml`: tags, key, the beat grid (`Scan Bpm` is seconds per beat, `Scan Phase` a beat position), hot cues and saved loops (`Poi`). VirtualDJ keeps playlists in separate `.vdjfolder` files under `MyLists/`, so pass the VirtualDJ folder (the one holding `database.xml`) as the input to read them, and an empty folder as the output to write them; a plain `database.xml` path reads and writes songs only. Everything it cannot map (automix points, remix points, extra anchors, unknown attributes) is kept in `ext` under `dev.openanalysis.virtualdj` and written back. Go app to app by chaining two runs through an OpenAnalysis file: `openanalysis convert rekordbox.xml --from rekordbox-xml -o mid.oa.json`, then `openanalysis convert mid.oa.json --to virtualdj -o virtualdj-out`. Write into a scratch folder, never into VirtualDJ's own folder.
+
+Rekordbox's own exports are only the XML you get from File > Export Collection. `vectors/REKORDBOX-TIMING.md` and `vectors/VIRTUALDJ-TIMING.md` are the checklists for measuring each app's timing against the click vectors.
 
 Traktor's `collection.nml` is in `~/Documents/Native Instruments/Traktor <version>/`. Close Traktor before converting, write to a new file and import that, never over the live collection. `vectors/TRAKTOR-TIMING.md` is the timing checklist.
 
@@ -114,7 +118,7 @@ openanalysis convert rekordbox.xml --from rekordbox-xml --to serato -o /Volumes/
 | `examples/` | Valid documents; `examples/invalid/` holds documents that MUST be rejected |
 | `crates/openanalysis` | Rust library: serde types, schema check, semantic checks, round-trip check |
 | `crates/openanalysis-cli` | The `openanalysis` command-line tool: `validate`, `hash`, `convert` |
-| `crates/openanalysis-convert` | Library behind `convert`: the Rekordbox XML, Traktor NML and Serato adapters, the loss report, id reuse |
+| `crates/openanalysis-convert` | Library behind `convert`: the Rekordbox XML, Traktor NML, Serato and VirtualDJ adapters, the loss report, id reuse |
 
 - One document type, two layouts. A **sidecar** holds one track and sits next to the audio as `<audio file name>.oa.json` (for example `Drop.mp3.oa.json`). A **library** file holds many tracks plus the crate (folder and playlist) tree, in any `*.oa.json` file.
 - Tracks are identified by a minted UUID, with `audio_sha256` (hash of the audio stream, so tag edits do not change it) as evidence.
@@ -150,8 +154,10 @@ Full examples: [`examples/Drop.mp3.oa.json`](examples/Drop.mp3.oa.json) (tempo c
 - `hash` covers MP3, FLAC, WAV, AIFF and MP4/M4A. Fragmented MP4 is not covered.
 - The validator is Rust only. Other languages can use the JSON Schema in `schema/`, which cannot express every rule (marker order, cue ranges and crate references are checked by the validator).
 - Serato's timing offsets are not measured either (MP3 only, from Mixxx's numbers, UNMEASURED); Serato cue colours are written as stored, not snapped to Serato's palette; Serato's own re-analysis of a copy on first load is unchecked. `vectors/SERATO-TIMING.md` is the checklist.
-- `convert` reads and writes Rekordbox XML, Traktor NML and Serato only. It does not read Rekordbox's `master.db` or OneLibrary (encrypted), does not write USB sticks (`export.pdb`), and does not analyse audio. Rekordbox's and Traktor's timing offsets are not measured yet: until `vectors/RESULTS.md` says otherwise, cue and grid positions can be off by up to a few tens of milliseconds on MP3s without a LAME header and on M4A files (Rekordbox), and on any MP3 or M4A (Traktor).
+- `convert` reads and writes Rekordbox XML, Traktor NML, Serato and VirtualDJ only. It does not read Rekordbox's `master.db` or OneLibrary (encrypted), does not write USB sticks (`export.pdb`), and does not analyse audio. Rekordbox's and Traktor's timing offsets are not measured yet: until `vectors/RESULTS.md` says otherwise, cue and grid positions can be off by up to a few tens of milliseconds on MP3s without a LAME header and on M4A files (Rekordbox), and on any MP3 or M4A (Traktor).
 - Traktor NML holds one tempo and one grid anchor per track, no cue colours, no phrases, no time signature, and no year without a full release date. A variable-tempo grid from Rekordbox is written as one tempo from its first marker, and the report names each such track with how far off the beats end up; Traktor's grid anchor is a downbeat, so a marker that is not on beat 1 moves back to the bar's first beat (same beats, different marker); nothing is invented to fill the gap. Smart lists are skipped. The `MUSICAL_KEY` numbering and the MP3 offset come from community notes, not from a file Traktor wrote, and have not been checked in Traktor. The writer names the boot volume `Macintosh HD` unless the document carries another.
+- VirtualDJ's timing is also unmeasured: `convert` assumes its positions are on the OpenAnalysis timeline for every container, which only a third party has checked.
+- VirtualDJ holds one tempo and one beat position per song, with no downbeat: a grid with tempo changes or meter changes loses them on the way into VirtualDJ (the loss report lists it), and the first beat is assumed to be beat 1 of the bar. It has no cue roles (load, fade in, fade out), no energy, no phrases and no sample rate. It reads `MyLists` only: smart folders, `Folders` and the sampler are skipped, and a playlist entry for a song that is not in `database.xml` is dropped. A Windows-style path (`C:\Music\a.mp3`) is skipped and listed on a machine that does not have the file at that path, and `idx`, `Scan` and `Num` values written for songs that did not come from VirtualDJ are copied from other readers' notes, not checked against a running VirtualDJ.
 - `convert` omits `audio.duration`, because XML has only whole seconds. A track with a missing or unreadable audio file is skipped.
 - The spec has not been published as a release yet, so details can still change without a version bump.
 
@@ -165,6 +171,7 @@ scripts/smoke.sh
 scripts/smoke-convert.sh
 scripts/smoke-serato.sh
 scripts/smoke-convert-traktor.sh
+scripts/smoke-convert-virtualdj.sh
 cargo run -q -p openanalysis-vectors -- check vectors
 ```
 

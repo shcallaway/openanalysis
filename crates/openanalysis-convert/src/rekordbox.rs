@@ -36,7 +36,7 @@ pub fn offset_samples(case: HeaderCase) -> u32 {
     }
 }
 
-fn round(x: f64, places: i32) -> f64 {
+pub(crate) fn round(x: f64, places: i32) -> f64 {
     let k = 10f64.powi(places);
     (x * k).round() / k
 }
@@ -125,9 +125,9 @@ pub(crate) fn key_text(canonical: &str) -> Option<String> {
     }
 }
 
-type Pair = (Option<u32>, Option<u32>);
+pub(crate) type Pair = (Option<u32>, Option<u32>);
 
-fn parse_pair(s: &str) -> Option<Pair> {
+pub(crate) fn parse_pair(s: &str) -> Option<Pair> {
     let (a, b) = match s.split_once('/') {
         Some((a, b)) => (a, Some(b)),
         None => (s, None),
@@ -146,7 +146,7 @@ fn parse_pair(s: &str) -> Option<Pair> {
     Some((Some(n), t))
 }
 
-fn pair_text(p: &Pair) -> Option<String> {
+pub(crate) fn pair_text(p: &Pair) -> Option<String> {
     p.0.map(|n| n.to_string())
 }
 
@@ -210,7 +210,7 @@ fn parse_rating(s: &str) -> Option<Option<u8>> {
     Some((r > 0).then(|| ((r + 25) / 51).clamp(1, 5) as u8))
 }
 
-fn parse_colour(s: &str) -> Option<String> {
+pub(crate) fn parse_colour(s: &str) -> Option<String> {
     let h = s
         .trim()
         .strip_prefix("0x")
@@ -219,7 +219,7 @@ fn parse_colour(s: &str) -> Option<String> {
         .then(|| format!("#{}", h.to_ascii_lowercase()))
 }
 
-fn colour_text(c: &str) -> Option<String> {
+pub(crate) fn colour_text(c: &str) -> Option<String> {
     Some(format!(
         "0x{}",
         c.trim_start_matches('#').to_ascii_uppercase()
@@ -276,7 +276,7 @@ fn path_to_file_url(p: &str) -> String {
     out
 }
 
-fn esc(s: &str) -> String {
+pub(crate) fn esc(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
     for c in s.chars() {
         match c {
@@ -297,15 +297,15 @@ fn esc(s: &str) -> String {
 
 /// Reads attributes of a node, remembering which were mapped, the original text of values
 /// that would not survive a rewrite, and the attributes that could not be mapped.
-struct Attrs<'a, 'i> {
-    node: Node<'a, 'i>,
-    used: HashSet<&'static str>,
-    raw: Map<String, Value>,
-    extra: Map<String, Value>,
+pub(crate) struct Attrs<'a, 'i> {
+    pub(crate) node: Node<'a, 'i>,
+    pub(crate) used: HashSet<&'static str>,
+    pub(crate) raw: Map<String, Value>,
+    pub(crate) extra: Map<String, Value>,
 }
 
 impl<'a, 'i> Attrs<'a, 'i> {
-    fn new(node: Node<'a, 'i>) -> Self {
+    pub(crate) fn new(node: Node<'a, 'i>) -> Self {
         Attrs {
             node,
             used: HashSet::new(),
@@ -314,7 +314,7 @@ impl<'a, 'i> Attrs<'a, 'i> {
         }
     }
 
-    fn get<T: PartialEq>(
+    pub(crate) fn get<T: PartialEq>(
         &mut self,
         name: &'static str,
         parse: impl Fn(&str) -> Option<T>,
@@ -336,7 +336,7 @@ impl<'a, 'i> Attrs<'a, 'i> {
         }
     }
 
-    fn text(&mut self, name: &'static str) -> Option<String> {
+    pub(crate) fn text(&mut self, name: &'static str) -> Option<String> {
         self.get(
             name,
             |s| (!s.is_empty()).then(|| s.to_string()),
@@ -344,7 +344,7 @@ impl<'a, 'i> Attrs<'a, 'i> {
         )
     }
 
-    fn finish(mut self) -> (Map<String, Value>, Map<String, Value>) {
+    pub(crate) fn finish(mut self) -> (Map<String, Value>, Map<String, Value>) {
         for a in self.node.attributes() {
             if !self.used.contains(a.name()) {
                 self.extra.insert(a.name().into(), a.value().into());
@@ -920,7 +920,7 @@ fn block(ext: &Option<Map<String, Value>>) -> Option<&Map<String, Value>> {
 }
 
 /// The original text when it still means the same value, else the canonical text.
-fn pick<T: PartialEq>(
+pub(crate) fn pick<T: PartialEq>(
     raw: Option<&Map<String, Value>>,
     name: &str,
     v: &T,

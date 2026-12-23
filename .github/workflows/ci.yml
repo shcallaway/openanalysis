@@ -41,6 +41,8 @@ jobs:
         run: scripts/smoke-serato.sh
       - name: Convert round trip and app to app (Traktor NML fixture)
         run: scripts/smoke-convert-traktor.sh
+      - name: Convert round trip (VirtualDJ fixture and chain)
+        run: scripts/smoke-convert-virtualdj.sh
       - name: Rekordbox click vectors (within 1 ms)
         run: |
           if [ -f vectors/rekordbox-clicks.xml ]; then
