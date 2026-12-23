@@ -138,6 +138,18 @@
  },
  {
   "decoder": "symphonia",
+  "file": "click-lavc.mp3",
+  "sample_rate": 44100,
+  "length_samples": 88200,
+  "clicks": [
+   2205.0,
+   22050.0,
+   44100.0,
+   66150.0
+  ]
+ },
+ {
+  "decoder": "symphonia",
   "file": "click-no-header.mp3",
   "sample_rate": 44100,
   "length_samples": 88704,
@@ -323,6 +335,18 @@
    23155.0,
    45205.0,
    67255.0
+  ]
+ },
+ {
+  "decoder": "ffmpeg",
+  "file": "click-lavc.mp3",
+  "sample_rate": 44100,
+  "length_samples": 88200,
+  "clicks": [
+   2205.0,
+   22050.0,
+   44100.0,
+   66150.0
   ]
  },
  {

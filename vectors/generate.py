@@ -443,21 +443,40 @@ def main(only: set[str]) -> None:
                 encoder_delay=576,
             )
         )
-        # LAME extension intact except one byte, so the tag CRC fails: the tag is not trusted.
+        # LAME extension intact except one byte, so the tag CRC fails. The encoder string still
+        # reads LAME, so the extension is trusted anyway (CoreAudio and ffmpeg do; symphonia not).
         lame_bad_crc(HERE / "click-lame-header.mp3", put("click-lame-badcrc.mp3"))
         out.append(
             expected(
                 "click-lame-badcrc.mp3",
                 "mp3",
                 s44,
-                [c + 576 for c in c44],
+                c44,
                 None,
                 (
-                    "LAME extension with a failing tag CRC: not trusted, so like a file without "
-                    + "the extension only the 529 decoder delay is removed."
+                    "LAME extension with a failing tag CRC but the `LAME` encoder string: trusted, "
+                    + "so 576 + 529 are removed."
                 ),
                 48,
-                encoder_delay_unsignalled=576,
+                encoder_delay=576,
+            )
+        )
+
+        # ffmpeg's own MP3 muxer: Info frame + LAME-layout extension with encoder string `Lavc`.
+        run(
+            "ffmpeg", "-y", "-loglevel", "error", "-i", src44, "-c:a", "libmp3lame", "-b:a", "192k",
+            "-map_metadata", "-1", "-id3v2_version", "0", "-write_id3v1", "0", put("click-lavc.mp3"),
+        )
+        out.append(
+            expected(
+                "click-lavc.mp3",
+                "mp3",
+                s44,
+                c44,
+                None,
+                "ffmpeg-written Info frame, encoder string `Lavc`: trusted; signalled delay + 529 removed.",
+                48,
+                encoder_delay=576,
             )
         )
 
