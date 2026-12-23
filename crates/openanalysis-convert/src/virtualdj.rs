@@ -18,7 +18,8 @@
 
 use crate::probe::{Ctx, FileInfo, HeaderCase};
 use crate::rekordbox::{
-    esc, xml_char_ok, key_text, pair_text, parse_key, parse_pair, parse_year, pick, round, year_text, Attrs,
+    esc, key_text, pair_text, parse_key, parse_pair, parse_year, pick, round, xml_char_ok,
+    year_text, Attrs,
 };
 use crate::{ids, Adapter, Note, ReadOutcome, WriteOutcome};
 use openanalysis::{
@@ -72,7 +73,11 @@ fn period_text(bpm: &f64) -> Option<String> {
     let s = format!("{:.12}", 60.0 / bpm);
     let t = s.trim_end_matches('0');
     let keep = t.find('.').map_or(t.len(), |d| d + 7);
-    Some(if t.len() < keep { s[..keep].to_string() } else { t.to_string() })
+    Some(if t.len() < keep {
+        s[..keep].to_string()
+    } else {
+        t.to_string()
+    })
 }
 
 /// The first beat at or after 0 of the grid through `anchor` (a beat position, any beat).
