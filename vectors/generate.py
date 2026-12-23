@@ -5,7 +5,8 @@ Every vector is 2.0 s of silence with four click bursts. A burst is a Hann-windo
 2 kHz sine, 129 samples long, centred on the click sample, so its energy centroid is
 the click position even after a lossy codec smears it.
 
-Run from the repo root:  python3 vectors/generate.py
+Run from the repo root:  python3 vectors/generate.py [file names to rewrite]
+With no names every file is rewritten; with names only those (expected.json always is).
 The committed files are the output of this script (encoders: LAME 3.101, ffmpeg 8 native
 AAC, opusenc 0.2). Re-running may change bytes but must not change the expected JSON.
 """
@@ -15,6 +16,7 @@ import math
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import wave
 from collections.abc import Iterator
@@ -28,6 +30,10 @@ BURST = 129
 BOX_HEADER = 8
 STEREO = 2
 MOOV_FIRST = "expected moov after mdat"
+LAME_EXT = 36
+# Tempo-change vector: 6 beats at 120 BPM from 0.25 s, then 150 BPM from 3.25 s (meter 3).
+TEMPO_SECONDS = 6.0
+TEMPO_BEATS = [0.25 + 0.5 * k for k in range(6)] + [3.25 + 0.4 * k for k in range(7)]
 
 
 class Source(NamedTuple):
@@ -96,16 +102,12 @@ def find(
     raise KeyError(path)
 
 
-def to_itunsmpb_only(
-    src: Path, dst: Path, priming: int, padding: int, total: int
-) -> None:
-    buf = bytearray(src.read_bytes())
-    # moov must follow mdat so chunk offsets stay valid.
+def drop_edit_list(buf: bytearray) -> None:
+    """Remove the first track's `edts` box in place (moov must follow mdat)."""
     moov_off, _ = find(buf, ["moov"])
     mdat_off, _ = find(buf, ["mdat"])
     if mdat_off >= moov_off:
         raise ValueError(MOOV_FIRST)
-    # drop the edit list
     trak_off, trak_size = find(buf, ["moov", "trak"])
     edts_off, edts_size = find(buf, ["edts"], trak_off + 8, trak_off + trak_size)
     del buf[edts_off : edts_off + edts_size]
@@ -113,7 +115,14 @@ def to_itunsmpb_only(
         struct.pack_into(
             ">I", buf, off, struct.unpack_from(">I", buf, off)[0] - edts_size
         )
-    # add the iTunSMPB atom to ilst
+
+
+def add_itunsmpb(buf: bytearray, priming: int, padding: int, total: int) -> None:
+    """Append an `iTunSMPB` freeform atom to moov/udta/meta/ilst in place."""
+    moov_off, _ = find(buf, ["moov"])
+    mdat_off, _ = find(buf, ["mdat"])
+    if mdat_off >= moov_off:
+        raise ValueError(MOOV_FIRST)
     ilst_off, ilst_size = find(buf, ["moov", "udta", "meta", "ilst"])
     zeros = " 00000000" * 8
     text = f" 00000000 {priming:08X} {padding:08X} {total:016X}{zeros}"
@@ -134,7 +143,64 @@ def to_itunsmpb_only(
     ):
         off, size = find(buf, box_path)
         struct.pack_into(">I", buf, off, size + len(atom))
+
+
+def to_itunsmpb_only(
+    src: Path, dst: Path, priming: int, padding: int, total: int
+) -> None:
+    buf = bytearray(src.read_bytes())
+    drop_edit_list(buf)
+    add_itunsmpb(buf, priming, padding, total)
     _ = dst.write_bytes(buf)
+
+
+def strip_lame_fields(src: Path, dst: Path) -> None:
+    """Keep the Xing/Info frame but blank the LAME extension that follows its fields.
+
+    The result is a VBR MP3 whose first frame is a plain Xing header (frames, bytes, TOC,
+    quality) with no encoder string, delay or padding: what pre-LAME encoders wrote.
+    """
+    buf = bytearray(src.read_bytes())
+    i = 0
+    if buf[:3] == b"ID3":
+        size = (buf[6] << 21) | (buf[7] << 14) | (buf[8] << 7) | buf[9]
+        i = 10 + size
+    while not (buf[i] == 0xFF and buf[i + 1] & 0xE0 == 0xE0):
+        i += 1
+    for tag in (b"Xing", b"Info"):
+        at = buf.find(tag, i, i + 64)
+        if at >= 0:
+            break
+    else:
+        raise ValueError("no Xing/Info frame")
+    flags = struct.unpack_from(">I", buf, at + 4)[0]
+    pos = at + 8
+    for bit, n in ((1, 4), (2, 4), (4, 100), (8, 4)):
+        if flags & bit:
+            pos += n
+    if buf[pos : pos + 4] not in (b"LAME", b"Lavf", b"Lavc"):
+        raise ValueError("expected a LAME extension after the Xing fields")
+    buf[pos : pos + LAME_EXT] = bytes(LAME_EXT)
+    _ = dst.write_bytes(buf)
+
+
+def write_beat_source(path: Path, rate: int, beats_s: list[float], seconds: float) -> Source:
+    """Like write_source, with one click per beat time."""
+    n = round(seconds * rate)
+    pcm = [0.0] * n
+    clicks = [round(t * rate) for t in beats_s]
+    for c in clicks:
+        for k in range(-(BURST // 2), BURST // 2 + 1):
+            w = 0.5 * (1 + math.cos(math.pi * k / (BURST // 2 + 1)))
+            pcm[c + k] += 0.8 * w * math.sin(2 * math.pi * 2000 * k / rate)
+    with wave.open(str(path), "wb") as f:
+        f.setnchannels(STEREO)
+        f.setsampwidth(2)
+        f.setframerate(rate)
+        f.writeframes(
+            b"".join(struct.pack("<hh", s := round(v * 32767), s) for v in pcm)
+        )
+    return Source(rate, clicks, n)
 
 
 def expected(
@@ -162,7 +228,7 @@ def expected(
     return d
 
 
-def main() -> None:
+def main(only: set[str]) -> None:
     tmp = Path(tempfile.mkdtemp())
     try:
         src44 = tmp / "src44.wav"
@@ -173,7 +239,9 @@ def main() -> None:
         out: list[dict[str, object]] = []
 
         def put(name: str) -> Path:
-            return HERE / name
+            # With names on the command line, only those files are rewritten; the rest are
+            # encoded into the temp dir and thrown away (expected.json is always complete).
+            return HERE / name if not only or name in only else tmp / name
 
         _ = shutil.copy(src44, put("click-44k.wav"))
         out.append(expected("click-44k.wav", "wav", s44, c44, n44, "No trimming.", 2))
@@ -269,6 +337,75 @@ def main() -> None:
             )
         )
 
+        # AIFF (big-endian PCM): no trimming, like WAV.
+        run("ffmpeg", "-y", "-loglevel", "error", "-i", src44, "-c:a", "pcm_s16be", put("click-44k.aiff"))
+        out.append(expected("click-44k.aiff", "aiff", s44, c44, n44, "No trimming.", 2))
+
+        # VBR MP3 whose Xing frame has no LAME extension: nothing signals the 576 delay.
+        vbr = tmp / "vbr.mp3"
+        run("lame", "--quiet", "-V", "2", src44, vbr)
+        strip_lame_fields(vbr, put("click-xing-no-lame.mp3"))
+        out.append(
+            expected(
+                "click-xing-no-lame.mp3",
+                "mp3",
+                s44,
+                [c + 576 for c in c44],
+                None,
+                (
+                    "Xing frame (frames, bytes, TOC) with the LAME extension blanked: no delay is "
+                    + "signalled, so like the headerless file only the 529 decoder delay is removed; "
+                    + "the Xing frame itself is not audio and produces no samples."
+                ),
+                48,
+                encoder_delay_unsignalled=576,
+            )
+        )
+
+        # Edit list and iTunSMPB both present and disagreeing: the committed edit-list file
+        # (media_time 1024) plus an iTunSMPB atom that claims Apple's 2112 priming.
+        both = bytearray((HERE / "click-aac-editlist.m4a").read_bytes())
+        wrong = 2112
+        add_itunsmpb(both, wrong, ((n44 + wrong + 1023) // 1024) * 1024 - n44 - wrong, n44)
+        _ = put("click-aac-editlist-itunsmpb.m4a").write_bytes(both)
+        out.append(
+            expected(
+                "click-aac-editlist-itunsmpb.m4a",
+                "mp4",
+                s44,
+                c44,
+                n44,
+                (
+                    "Edit list (media_time 1024, the true priming) and an iTunSMPB atom claiming 2112 "
+                    + "disagree; gapless-v1 takes the edit list."
+                ),
+                48,
+                priming=1024,
+                itunsmpb_priming_claimed=wrong,
+            )
+        )
+
+        # Tempo change: clicks on every beat of a two-marker grid (see the sidecar next to it).
+        srct = tmp / "tempo.wav"
+        st = write_beat_source(srct, 44100, TEMPO_BEATS, TEMPO_SECONDS)
+        run("flac", "-s", "-f", "-o", put("click-tempo-change.flac"), srct)
+        out.append(
+            expected(
+                "click-tempo-change.flac",
+                "flac",
+                st,
+                st.clicks,
+                st.n,
+                (
+                    "A click on every beat of the grid in click-tempo-change.flac.oa.json: 120 BPM "
+                    + "from 0.25 s for 6 beats, then 150 BPM from 3.25 s in 3/4. "
+                    + "oa-vectors check expands the grid and compares it with the clicks."
+                ),
+                2,
+            )
+        )
+        out[-1]["grid_document"] = "click-tempo-change.flac.oa.json"
+
         # Made on macOS 26.2, not regenerated here: afconvert -f m4af -d aac -b 128000 click-44k.wav
         # (Apple encoder: priming 2112, remainder 824, iTunSMPB atom, no edit list).
         out.append(
@@ -293,10 +430,10 @@ def main() -> None:
             "clicks_seconds": CLICK_SECONDS,
             "vectors": out,
         }
-        _ = put("expected.json").write_text(json.dumps(doc, indent=2) + "\n")
+        _ = (HERE / "expected.json").write_text(json.dumps(doc, indent=2) + "\n")
     finally:
         shutil.rmtree(tmp)
 
 
 if __name__ == "__main__":
-    main()
+    main(set(sys.argv[1:]))
