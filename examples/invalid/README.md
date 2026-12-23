@@ -23,3 +23,4 @@ Every file here MUST fail `openanalysis validate`. Each is the `Drop.mp3.oa.json
 | `track-number-over-total.oa.json` | track_number must not exceed track_total (semantic) |
 | `year-differs-from-release-date.oa.json` | year must equal the year of release_date (semantic) |
 | `tempo-out-of-range.oa.json` | analysis.tempo.bpm must be between 20 and 999 (schema) |
+| `audio-without-hash.oa.json` | a track with `audio` needs `audio_sha256` or `file_sha256`; only a wanted track (no audio, analysis, cues) may have an empty identity (schema) |
