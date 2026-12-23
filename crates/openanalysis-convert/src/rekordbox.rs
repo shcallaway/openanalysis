@@ -276,9 +276,18 @@ fn path_to_file_url(p: &str) -> String {
     out
 }
 
+/// Whether XML 1.0 can hold `c`: tab, line feed, carriage return and everything from space up,
+/// except U+FFFE and U+FFFF. (C1 controls U+0080 to U+009F are allowed, and real tags carry
+/// them as mojibake.)
+pub(crate) fn xml_char_ok(c: char) -> bool {
+    matches!(c, '\t' | '\n' | '\r') || (c >= ' ' && c != '\u{fffe}' && c != '\u{ffff}')
+}
+
+/// Escapes text for an XML attribute or element. Characters XML 1.0 cannot hold are dropped:
+/// the loss report lists the value, because reading the file back differs from the document.
 pub(crate) fn esc(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
-    for c in s.chars() {
+    for c in s.chars().filter(|c| xml_char_ok(*c)) {
         match c {
             '&' => o.push_str("&amp;"),
             '<' => o.push_str("&lt;"),
