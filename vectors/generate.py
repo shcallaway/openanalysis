@@ -31,6 +31,8 @@ BOX_HEADER = 8
 STEREO = 2
 MOOV_FIRST = "expected moov after mdat"
 LAME_EXT = 36
+LAME_CRC_AT = 34
+LAME_LOWPASS_AT = 10
 # Tempo-change vector: 6 beats at 120 BPM from 0.25 s, then 150 BPM from 3.25 s (meter 3).
 TEMPO_SECONDS = 6.0
 TEMPO_BEATS = [0.25 + 0.5 * k for k in range(6)] + [3.25 + 0.4 * k for k in range(7)]
@@ -195,16 +197,44 @@ def with_mp3_itunsmpb(src: Path, dst: Path, priming: int, padding: int, total: i
     _ = dst.write_bytes(b"ID3\x03\x00\x00" + syncsafe + frame + src.read_bytes())
 
 
-def lame_mixed_case(src: Path, dst: Path) -> None:
-    """Rewrite the LAME extension's encoder string from `LAME` to `Lame`, as some taggers do.
+def lame_crc(buf: bytes | bytearray, frame: int, ext: int) -> int:
+    """LAME tag CRC: CRC-16/ARC over the first frame up to the CRC field (ext + 34)."""
+    crc = 0
+    for b in buf[frame : ext + LAME_CRC_AT]:
+        crc ^= b
+        for _ in range(8):
+            crc = (crc >> 1) ^ 0xA001 if crc & 1 else crc >> 1
+    return crc
 
-    The delay and padding fields are untouched; the tag CRC no longer matches.
+
+def lame_ext_at(buf: bytes | bytearray) -> tuple[int, int]:
+    """(first frame offset, LAME extension offset) of a LAME-encoded file with no ID3v2."""
+    frame = 0
+    while not (buf[frame] == 0xFF and buf[frame + 1] & 0xE0 == 0xE0):
+        frame += 1
+    ext = buf.find(b"LAME", frame, frame + 400)
+    if ext < 0:
+        raise ValueError("no LAME extension")
+    return frame, ext
+
+
+def lame_mixed_case(src: Path, dst: Path) -> None:
+    """Rewrite the encoder string from `LAME` to `Lame` and re-seal the tag CRC.
+
+    This is what the real files look like (`Lame3.100`, valid CRC, delay 576).
     """
     buf = bytearray(src.read_bytes())
-    at = buf.find(b"LAME")
-    if at < 0:
-        raise ValueError("no LAME extension")
-    buf[at : at + 4] = b"Lame"
+    frame, ext = lame_ext_at(buf)
+    buf[ext : ext + 4] = b"Lame"
+    struct.pack_into(">H", buf, ext + LAME_CRC_AT, lame_crc(buf, frame, ext))
+    _ = dst.write_bytes(buf)
+
+
+def lame_bad_crc(src: Path, dst: Path) -> None:
+    """Keep `LAME` and the delay fields but break the tag CRC (as a tag editor might)."""
+    buf = bytearray(src.read_bytes())
+    _, ext = lame_ext_at(buf)
+    buf[ext + LAME_LOWPASS_AT] ^= 0x01
     _ = dst.write_bytes(buf)
 
 
@@ -395,8 +425,8 @@ def main(only: set[str]) -> None:
             )
         )
 
-        # LAME extension with a mixed-case encoder string (`Lame3.101`): the delay is still
-        # signalled. Seen in the wild after re-tagging (`Lame3.100`).
+        # LAME extension with a mixed-case encoder string (`Lame3.101`) and a valid tag CRC, as
+        # re-tagged files in the wild carry it (`Lame3.100`).
         lame_mixed_case(HERE / "click-lame-header.mp3", put("click-lame-mixedcase.mp3"))
         out.append(
             expected(
@@ -406,11 +436,28 @@ def main(only: set[str]) -> None:
                 c44,
                 None,
                 (
-                    "LAME extension whose encoder string reads `Lame` (tag CRC broken): the delay "
-                    + "field still counts, so 576 + 529 are removed as with the LAME header vector."
+                    "LAME extension whose encoder string reads `Lame`, tag CRC valid: the delay "
+                    + "field counts, so 576 + 529 are removed as with the LAME header vector."
                 ),
                 48,
                 encoder_delay=576,
+            )
+        )
+        # LAME extension intact except one byte, so the tag CRC fails: the tag is not trusted.
+        lame_bad_crc(HERE / "click-lame-header.mp3", put("click-lame-badcrc.mp3"))
+        out.append(
+            expected(
+                "click-lame-badcrc.mp3",
+                "mp3",
+                s44,
+                [c + 576 for c in c44],
+                None,
+                (
+                    "LAME extension with a failing tag CRC: not trusted, so like a file without "
+                    + "the extension only the 529 decoder delay is removed."
+                ),
+                48,
+                encoder_delay_unsignalled=576,
             )
         )
 

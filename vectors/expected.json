@@ -221,8 +221,30 @@
       ],
       "spec_length_samples": null,
       "tolerance_samples": 48,
-      "note": "LAME extension whose encoder string reads `Lame` (tag CRC broken): the delay field still counts, so 576 + 529 are removed as with the LAME header vector.",
+      "note": "LAME extension whose encoder string reads `Lame`, tag CRC valid: the delay field counts, so 576 + 529 are removed as with the LAME header vector.",
       "encoder_delay": 576
+    },
+    {
+      "file": "click-lame-badcrc.mp3",
+      "format": "mp3",
+      "sample_rate": 44100,
+      "channels": 2,
+      "source_click_samples": [
+        2205,
+        22050,
+        44100,
+        66150
+      ],
+      "spec_click_samples": [
+        2781,
+        22626,
+        44676,
+        66726
+      ],
+      "spec_length_samples": null,
+      "tolerance_samples": 48,
+      "note": "LAME extension with a failing tag CRC: not trusted, so like a file without the extension only the 529 decoder delay is removed.",
+      "encoder_delay_unsignalled": 576
     },
     {
       "file": "click-itunsmpb.mp3",
