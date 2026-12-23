@@ -11,6 +11,8 @@
 #     ID3v1 trailers), is identical to the source's;
 #  4. the Serato frames are there, and an unmanaged Serato frame (Autotags) was kept;
 #  5. the Serato data can be read back from the damaged copies.
+# The fixtures: ID3v2.3 with damaged frames and invalid APE/ID3v1 trailers, ID3v2.4 with
+# unsynchronisation and a non-sync-safe frame size, ID3v2.2, and a WAV with a damaged `id3 ` chunk.
 # Usage: scripts/smoke-serato-damaged.sh [path/to/openanalysis]
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
@@ -82,6 +84,12 @@ body = b"".join(f24) + b"\0" * 64
 open(f"{out}/unsync-v24.mp3", "wb").write(
     b"ID3\4\0\x80" + ss(len(body)) + body + audio + v1)
 
+# D: ID3v2.2 (3-character frame ids, 6-byte frame headers): Serato's items go in as GEO frames.
+def f22(fid, body):
+    return fid + struct.pack(">I", len(body))[1:] + body
+body = f22(b"TT2", b"\0Old tag") + f22(b"TYE", b"\0" + b"2001") + b"\0" * 40
+open(f"{out}/v22.mp3", "wb").write(b"ID3\2\0\0" + ss(len(body)) + body + audio)
+
 # C: a WAV whose id3 chunk (odd length) holds a damaged v2.3 tag, then a LIST chunk.
 wav = open("vectors/click-44k.wav", "rb").read()
 tag_frames = frame(b"TIT2", b"\0Wav", 3) + frame(b"TDRC", b"\0" + b"2020-00-00\0", 3)
@@ -97,7 +105,7 @@ cat > "$tmp/lib.xml" <<XML
 <?xml version="1.0" encoding="UTF-8"?>
 <DJ_PLAYLISTS Version="1.0.0">
   <PRODUCT Name="rekordbox" Version="7.0.9" Company="AlphaTheta"/>
-  <COLLECTION Entries="3">
+  <COLLECTION Entries="4">
     <TRACK TrackID="1" Name="Damaged v2.3" Location="file://localhost$tmp/src/damaged-v23.mp3">
       <TEMPO Inizio="0.050" Bpm="120.00" Metro="4/4" Battito="1"/>
       <POSITION_MARK Name="Drop" Type="0" Start="0.500" Num="0" Red="40" Green="226" Blue="20"/>
@@ -106,6 +114,10 @@ cat > "$tmp/lib.xml" <<XML
       <TEMPO Inizio="0.050" Bpm="120.00" Metro="4/4" Battito="1"/>
       <POSITION_MARK Name="Intro" Type="0" Start="0.250" Num="0" Red="255" Green="0" Blue="0"/>
     </TRACK>
+    <TRACK TrackID="4" Name="ID3v2.2" Location="file://localhost$tmp/src/v22.mp3">
+      <TEMPO Inizio="0.050" Bpm="120.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="Old" Type="0" Start="0.300" Num="0" Red="255" Green="255" Blue="0"/>
+    </TRACK>
     <TRACK TrackID="3" Name="Damaged wav" Location="file://localhost$tmp/src/damaged.wav">
       <TEMPO Inizio="0.050" Bpm="120.00" Metro="4/4" Battito="1"/>
       <POSITION_MARK Name="Cue" Type="0" Start="0.400" Num="0" Red="0" Green="0" Blue="255"/>
@@ -113,7 +125,7 @@ cat > "$tmp/lib.xml" <<XML
   </COLLECTION>
   <PLAYLISTS>
     <NODE Type="0" Name="ROOT" Count="1">
-      <NODE Name="All" Type="1" KeyType="0" Entries="3"><TRACK Key="1"/><TRACK Key="2"/><TRACK Key="3"/></NODE>
+      <NODE Name="All" Type="1" KeyType="0" Entries="4"><TRACK Key="1"/><TRACK Key="2"/><TRACK Key="3"/><TRACK Key="4"/></NODE>
     </NODE>
   </PLAYLISTS>
 </DJ_PLAYLISTS>
@@ -122,10 +134,10 @@ XML
 before="$(cd "$tmp/src" && sha256sum ./*)"
 "$bin" convert "$tmp/lib.xml" --from rekordbox-xml --to serato -o "$tmp/out" 2> "$tmp/w.log" || { cat "$tmp/w.log"; fail "the write failed on damaged tags"; }
 cat "$tmp/w.log"
-grep -q "wrote 3 of 3 tracks" "$tmp/w.log" || fail "expected 3 of 3 tracks written"
+grep -q "wrote 4 of 4 tracks" "$tmp/w.log" || fail "expected 4 of 4 tracks written"
 [ "$(cd "$tmp/src" && sha256sum ./*)" = "$before" ] || fail "a source file changed"
 
-for f in damaged-v23.mp3 unsync-v24.mp3 damaged.wav; do
+for f in damaged-v23.mp3 unsync-v24.mp3 v22.mp3 damaged.wav; do
   [ -f "$tmp/out/$f" ] || { fail "missing copy $f"; continue; }
   [ "$("$bin" hash "$tmp/out/$f" | cut -d' ' -f1)" = "$("$bin" hash "$tmp/src/$f" | cut -d' ' -f1)" ] || fail "audio_sha256 of $f differs"
 done
@@ -186,6 +198,19 @@ for name in ("damaged-v23.mp3", "unsync-v24.mp3"):
     if name.startswith("damaged") and b"Serato Autotags" not in names: fail(f"{name}: Serato Autotags was not kept")
     if name.startswith("damaged") and names.count(b"Serato Markers2") != 1: fail(f"{name}: old Markers2 not replaced")
 
+# ID3v2.2 keeps its version and its own frames; Serato's data is in GEO frames.
+s = open(f"{src}/v22.mp3", "rb").read(); o = open(f"{out}/v22.mp3", "rb").read()
+def split22(tag):
+    size = ssi(tag[6:10]); body = tag[10:10 + size]; fr, p = [], 0
+    while p + 6 <= len(body) and body[p] != 0:
+        n = int.from_bytes(body[p + 3:p + 6], "big"); fr.append((body[p:p + 3], body[p:p + 6 + n])); p += 6 + n
+    return tag[3], fr, tag[10 + size:]
+sv, sfr, srest = split22(s); ov, ofr, orest = split22(o)
+if ov != 2: fail("v22.mp3: ID3 version changed")
+if [r for i, r in sfr] != [r for i, r in ofr if i != b"GEO"]: fail("v22.mp3: a frame other than Serato's changed")
+if srest != orest: fail("v22.mp3: the audio changed")
+if not any(i == b"GEO" for i, r in ofr): fail("v22.mp3: no Serato GEO frames written")
+
 s = open(f"{src}/damaged.wav", "rb").read(); o = open(f"{out}/damaged.wav", "rb").read()
 if struct.unpack("<I", o[4:8])[0] != len(o) - 8: fail("damaged.wav: RIFF size is wrong")
 i = o.find(b"id3 "); n = struct.unpack("<I", o[i + 4:i + 8])[0]
@@ -200,7 +225,7 @@ PY
 
 # The Serato data is readable from the damaged copies.
 "$bin" convert "$tmp/out" --from serato -o "$tmp/a.oa.json" 2> "$tmp/r.log" || { cat "$tmp/r.log"; fail "read serato"; }
-grep -q "read: 3 of 3 tracks, 0 skipped" "$tmp/r.log" || fail "expected 3 of 3 tracks read back from the damaged copies"
+grep -q "read: 4 of 4 tracks, 0 skipped" "$tmp/r.log" || fail "expected 4 of 4 tracks read back from the damaged copies"
 grep -q '"name": "Drop"' "$tmp/a.oa.json" || fail "the cue written to the damaged MP3 was not read back"
 
 if [ "$status" -eq 0 ]; then echo "smoke-serato-damaged: all good"; else echo "smoke-serato-damaged: FAILED"; fi

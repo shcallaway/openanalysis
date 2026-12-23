@@ -120,7 +120,7 @@ pub struct Wanted<'a> {
 /// One frame exactly as it sits in the tag: header (id, size, flags) and body.
 #[derive(Debug, Clone)]
 struct Frame {
-    id: [u8; 4],
+    id: Vec<u8>,
     flags: [u8; 2],
     /// The bytes of the whole frame, header included.
     raw: Vec<u8>,
@@ -184,30 +184,49 @@ fn deunsync(b: &[u8]) -> Vec<u8> {
 }
 
 fn valid_id(id: &[u8]) -> bool {
-    id.len() == 4
+    !id.is_empty()
         && id
             .iter()
             .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
 }
 
+/// Length of a frame header: 6 bytes in ID3v2.2 (3-byte id, 3-byte size), else 10.
+fn frame_header(version: u8) -> usize {
+    if version == 2 {
+        6
+    } else {
+        10
+    }
+}
+
 /// Where a frame ends: tries the size the version says first, then the other reading, and
 /// takes the one after which a frame, padding or the end of the tag follows.
 fn frame_size(body: &[u8], pos: usize, version: u8) -> Option<usize> {
-    let raw = &body[pos + 4..pos + 8];
-    let plain = be32(raw) as usize;
-    let safe = synchsafe(raw).map(|s| s as usize);
-    let order = if version == 4 {
-        [safe, Some(plain)]
+    let hl = frame_header(version);
+    let idl = if version == 2 { 3 } else { 4 };
+    let order: [Option<usize>; 2] = if version == 2 {
+        let s = &body[pos + 3..pos + 6];
+        [
+            Some(((s[0] as usize) << 16) | ((s[1] as usize) << 8) | s[2] as usize),
+            None,
+        ]
     } else {
-        [Some(plain), safe]
+        let raw = &body[pos + 4..pos + 8];
+        let plain = be32(raw) as usize;
+        let safe = synchsafe(raw).map(|s| s as usize);
+        if version == 4 {
+            [safe, Some(plain)]
+        } else {
+            [Some(plain), safe]
+        }
     };
     let fits = |size: usize| -> bool {
-        let end = pos + 10 + size;
+        let end = pos + hl + size;
         if end > body.len() {
             return false;
         }
         let rest = &body[end..];
-        rest.len() < 10 || rest[0] == 0 || valid_id(&rest[..4])
+        rest.len() < hl || rest[0] == 0 || valid_id(&rest[..idl])
     };
     order.into_iter().flatten().find(|&s| fits(s))
 }
@@ -235,10 +254,13 @@ impl Id3 {
             return Err("not an ID3v2 tag".into());
         }
         let (version, revision, flags) = (buf[3], buf[4], buf[5]);
-        if !matches!(version, 3 | 4) {
+        if !matches!(version, 2..=4) {
             return Err(format!(
-                "ID3v2.{version} tags are not supported (only 2.3 and 2.4)"
+                "ID3v2.{version} tags are not supported (only 2.2, 2.3 and 2.4)"
             ));
+        }
+        if version == 2 && buf[5] & 0x40 != 0 {
+            return Err("a compressed ID3v2.2 tag is not supported".into());
         }
         let size = synchsafe(&buf[6..10]).ok_or("the ID3 tag size is not sync-safe")? as usize;
         let footer = version == 4 && flags & 0x10 != 0;
@@ -247,12 +269,12 @@ impl Id3 {
         }
         let total = (10 + size + if footer { 10 } else { 0 }) as u64;
         let mut body = buf[10..10 + size].to_vec();
-        if version == 3 && flags & 0x80 != 0 {
+        if version < 4 && flags & 0x80 != 0 {
             body = deunsync(&body);
         }
         let mut pos = 0;
         let mut ext = Vec::new();
-        if flags & 0x40 != 0 && body.len() >= 4 {
+        if version >= 3 && flags & 0x40 != 0 && body.len() >= 4 {
             let n = if version == 4 {
                 synchsafe(&body[..4]).unwrap_or(0) as usize
             } else {
@@ -265,8 +287,10 @@ impl Id3 {
         }
         let mut frames = Vec::new();
         let (mut tail, mut padding) = (Vec::new(), 0);
+        let hl = frame_header(version);
+        let idl = if version == 2 { 3 } else { 4 };
         while pos < body.len() {
-            if body[pos] == 0 || pos + 10 > body.len() || !valid_id(&body[pos..pos + 4]) {
+            if body[pos] == 0 || pos + hl > body.len() || !valid_id(&body[pos..pos + idl]) {
                 let rest = &body[pos..];
                 if rest.iter().all(|&c| c == 0) {
                     padding = rest.len();
@@ -279,10 +303,14 @@ impl Id3 {
                 tail = body[pos..].to_vec();
                 break;
             };
-            let end = pos + 10 + sz;
+            let end = pos + hl + sz;
             frames.push(Frame {
-                id: [body[pos], body[pos + 1], body[pos + 2], body[pos + 3]],
-                flags: [body[pos + 8], body[pos + 9]],
+                id: body[pos..pos + idl].to_vec(),
+                flags: if version == 2 {
+                    [0, 0]
+                } else {
+                    [body[pos + 8], body[pos + 9]]
+                },
                 raw: body[pos..end].to_vec(),
             });
             pos = end;
@@ -330,12 +358,20 @@ impl Id3 {
 
     /// (description, data) of a frame if it is a readable `GEOB`.
     fn geob(&self, f: &Frame) -> Option<(String, Vec<u8>)> {
-        if &f.id != b"GEOB" {
+        if f.id
+            != if self.version == 2 {
+                &b"GEO"[..]
+            } else {
+                &b"GEOB"[..]
+            }
+        {
             return None;
         }
-        let mut body = &f.raw[10..];
+        let mut body = &f.raw[frame_header(self.version)..];
         let b = f.flags[1];
-        let (grouping, compressed, encrypted, unsynced, dli) = if self.version == 4 {
+        let (grouping, compressed, encrypted, unsynced, dli) = if self.version == 2 {
+            (false, false, false, false, false)
+        } else if self.version == 4 {
             (
                 b & 0x40 != 0,
                 b & 0x08 != 0,
@@ -392,13 +428,19 @@ impl Id3 {
             body = unsync(&body);
             flags[1] |= 0x02;
         }
-        let mut f = b"GEOB".to_vec();
-        if self.version == 4 {
-            f.extend_from_slice(&synchsafe_bytes(body.len() as u32));
+        let mut f = if self.version == 2 {
+            b"GEO".to_vec()
         } else {
-            f.extend_from_slice(&(body.len() as u32).to_be_bytes());
+            b"GEOB".to_vec()
+        };
+        match self.version {
+            2 => f.extend_from_slice(&(body.len() as u32).to_be_bytes()[1..]),
+            4 => f.extend_from_slice(&synchsafe_bytes(body.len() as u32)),
+            _ => f.extend_from_slice(&(body.len() as u32).to_be_bytes()),
         }
-        f.extend_from_slice(&flags);
+        if self.version != 2 {
+            f.extend_from_slice(&flags);
+        }
         f.extend_from_slice(&body);
         f
     }
@@ -420,7 +462,7 @@ impl Id3 {
         }
         body.extend_from_slice(&self.tail);
         body.extend(std::iter::repeat_n(0u8, self.padding));
-        if self.version == 3 && self.flags & 0x80 != 0 {
+        if self.version < 4 && self.flags & 0x80 != 0 {
             body = unsync(&body);
         }
         if body.len() >= 1 << 28 {
