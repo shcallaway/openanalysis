@@ -125,7 +125,7 @@ def run_coreaudio(vectors):
         subprocess.run(ssh + [f"cat > {d}/avf.swift"], input=SWIFT.encode(), check=True)
         sh = ("cd %s && mkdir -p af avf && " % d +
               "for f in %s; do afconvert -f WAVE -d LEI16 \"$f\" \"af/$f.wav\" 2>\"af/$f.err\"; done; " % " ".join(names) +
-              "swiftc -O avf.swift -o avf >/dev/null 2>swiftc.err; ./avf avf %s 2>&1 | head -20; " % " ".join(names) +
+              "swiftc -O avf.swift -o avfbin >/dev/null 2>swiftc.err; ./avfbin avf %s 2>&1 | head -20; " % " ".join(names) +
               "sw_vers -productVersion; tar -cf - af avf")
         out = subprocess.run(ssh + [sh], capture_output=True).stdout
         # stdout = text lines, then the tar stream; split at the first tar header ('af/')
