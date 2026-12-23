@@ -5,6 +5,7 @@ Usage: retag.py <in> <out>. Adds an ID3v2 tag plus ID3v1 and APEv2 trailers (MP3
 comment block (FLAC), a LIST/INFO chunk (WAV), a NAME chunk (AIFF), or a udta box plus a
 trailing free box (M4A, whose moov must come after mdat so no sample offset moves).
 """
+
 import struct
 import sys
 
@@ -21,7 +22,7 @@ def mp3(d):
     # Strip an existing ID3v2 tag and ID3v1 tag first, then wrap the audio again.
     if d[:3] == b"ID3":
         s = d[6:10]
-        d = d[10 + ((s[0] << 21) | (s[1] << 14) | (s[2] << 7) | s[3]):]
+        d = d[10 + ((s[0] << 21) | (s[1] << 14) | (s[2] << 7) | s[3]) :]
     if d[-128:-125] == b"TAG":
         d = d[:-128]
     return id3v2 + d + ape_items + ape_footer + id3v1
@@ -39,11 +40,21 @@ def flac(d):
             break
     vendor = b"retag"
     comment = b"TITLE=retagged"
-    vorbis = struct.pack("<I", len(vendor)) + vendor + struct.pack("<I", 1) + struct.pack("<I", len(comment)) + comment
+    vorbis = (
+        struct.pack("<I", len(vendor))
+        + vendor
+        + struct.pack("<I", 1)
+        + struct.pack("<I", len(comment))
+        + comment
+    )
     blocks = [b for b in blocks if b[0] != 4] + [(4, vorbis)]
     out = b"fLaC"
     for i, (t, body) in enumerate(blocks):
-        out += bytes([t | (0x80 if i == len(blocks) - 1 else 0)]) + len(body).to_bytes(3, "big") + body
+        out += (
+            bytes([t | (0x80 if i == len(blocks) - 1 else 0)])
+            + len(body).to_bytes(3, "big")
+            + body
+        )
     return out + d[pos:]
 
 
@@ -76,7 +87,13 @@ def m4a(d):
     assert kinds.index(b"mdat") < kinds.index(b"moov"), "moov must follow mdat"
     _, mpos, msize = boxes[kinds.index(b"moov")]
     assert mpos + msize == len(d), "moov must be last"
-    udta = struct.pack(">I", 8 + 16) + b"udta" + struct.pack(">I", 16) + b"free" + b"retagged\0\0\0\0\0\0\0\0"[:8]
+    udta = (
+        struct.pack(">I", 8 + 16)
+        + b"udta"
+        + struct.pack(">I", 16)
+        + b"free"
+        + b"retagged\0\0\0\0\0\0\0\0"[:8]
+    )
     moov = struct.pack(">I", msize + len(udta)) + d[mpos + 4 : mpos + msize] + udta
     return d[:mpos] + moov + struct.pack(">I", 16) + b"free" + b"retagged\0\0\0\0"
 

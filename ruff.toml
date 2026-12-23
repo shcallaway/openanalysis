@@ -1,0 +1,36 @@
+# Managed by @shcallaway/lint. Do not edit: `shcallaway-lint verify` compares
+# this file's hash with the package copy.
+target-version = "py311"
+line-length = 88
+output-format = "concise"
+
+[lint]
+select = [
+  "E", "W", "F", "I", "B", "UP", "SIM", "RUF", "PL", "S", "BLE", "TRY", "ANN",
+  "PTH", "C4", "RET", "ARG", "PERF", "N", "A", "EM", "G", "LOG", "DTZ", "FBT",
+  "ASYNC", "T20",
+]
+# E501: the formatter owns line length.
+ignore = [
+  "E501",
+  # S603 flags every `subprocess` call with a list argv and cannot tell trusted
+  # input from untrusted; ruff documents it as a review prompt. S602, S604, S605
+  # and S607 (shell=True, shell-like calls, partial executable paths) stay on.
+  "S603",
+  # S311 flags every use of `random`, including shuffles and retry jitter; secure
+  # randomness uses `secrets`, which no rule can tell apart from these cases.
+  "S311",
+]
+
+[lint.pycodestyle]
+max-doc-length = 100
+
+[lint.pylint]
+# Default is 5. MCP tool handlers take two framework-injected parameters (the
+# Google `service` and `user_google_email`) before the tool's own arguments.
+max-args = 8
+
+[format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"

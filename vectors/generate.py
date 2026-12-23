@@ -9,7 +9,15 @@ Run from the repo root:  python3 vectors/generate.py
 The committed files are the output of this script (encoders: LAME 3.101, ffmpeg 8 native
 AAC, opusenc 0.2). Re-running may change bytes but must not change the expected JSON.
 """
-import json, math, os, shutil, struct, subprocess, sys, tempfile, wave
+
+import json
+import math
+import os
+import shutil
+import struct
+import subprocess
+import tempfile
+import wave
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLICK_SECONDS = [0.05, 0.5, 1.0, 1.5]
@@ -29,12 +37,16 @@ def write_source(path, rate):
         f.setnchannels(2)
         f.setsampwidth(2)
         f.setframerate(rate)
-        f.writeframes(b"".join(struct.pack("<hh", s := int(round(v * 32767)), s) for v in pcm))
+        f.writeframes(
+            b"".join(struct.pack("<hh", s := int(round(v * 32767)), s) for v in pcm)
+        )
     return clicks, n
 
 
 def run(*cmd):
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run(
+        cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    )
 
 
 # --- minimal MP4 box editing (for the iTunSMPB-only vector) -------------------------
@@ -69,19 +81,31 @@ def to_itunsmpb_only(src, dst, priming, padding, total):
     edts_off, edts_size = find(buf, ["edts"], trak_off + 8, trak_off + trak_size)
     del buf[edts_off : edts_off + edts_size]
     for off in (trak_off, moov_off):
-        struct.pack_into(">I", buf, off, struct.unpack_from(">I", buf, off)[0] - edts_size)
+        struct.pack_into(
+            ">I", buf, off, struct.unpack_from(">I", buf, off)[0] - edts_size
+        )
     # add the iTunSMPB atom to ilst
     moov_off, moov_size = find(buf, ["moov"])
     ilst_off, ilst_size = find(buf, ["moov", "udta", "meta", "ilst"])
-    text = " 00000000 %08X %08X %016X 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000" % (
-        priming, padding, total)
-    def box(t, payload): return struct.pack(">I4s", 8 + len(payload), t) + payload
+    text = (
+        " 00000000 %08X %08X %016X 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000"
+        % (priming, padding, total)
+    )
+
+    def box(t, payload):
+        return struct.pack(">I4s", 8 + len(payload), t) + payload
+
     mean = box(b"mean", b"\0\0\0\0" + b"com.apple.iTunes")
     name = box(b"name", b"\0\0\0\0" + b"iTunSMPB")
     data = box(b"data", struct.pack(">II", 1, 0) + text.encode())
     atom = box(b"----", mean + name + data)
     buf[ilst_off + ilst_size : ilst_off + ilst_size] = atom
-    for path in (["moov"], ["moov", "udta"], ["moov", "udta", "meta"], ["moov", "udta", "meta", "ilst"]):
+    for path in (
+        ["moov"],
+        ["moov", "udta"],
+        ["moov", "udta", "meta"],
+        ["moov", "udta", "meta", "ilst"],
+    ):
         off, size = find(buf, path)
         struct.pack_into(">I", buf, off, size + len(atom))
     open(dst, "wb").write(buf)
@@ -89,7 +113,10 @@ def to_itunsmpb_only(src, dst, priming, padding, total):
 
 def expected(name, fmt, rate, clicks, n, spec_clicks, spec_len, note, tol, **extra):
     d = {
-        "file": name, "format": fmt, "sample_rate": rate, "channels": 2,
+        "file": name,
+        "format": fmt,
+        "sample_rate": rate,
+        "channels": 2,
         "source_click_samples": clicks,
         "spec_click_samples": spec_clicks,
         "spec_length_samples": spec_len,
@@ -108,53 +135,144 @@ def main():
         c44, n44 = write_source(src44, 44100)
         c48, n48 = write_source(src48, 48000)
         out = []
-        def put(name): return os.path.join(HERE, name)
+
+        def put(name):
+            return os.path.join(HERE, name)
 
         shutil.copy(src44, put("click-44k.wav"))
-        out.append(expected("click-44k.wav", "wav", 44100, c44, n44, c44, n44,
-                            "No trimming.", 2))
+        out.append(
+            expected(
+                "click-44k.wav", "wav", 44100, c44, n44, c44, n44, "No trimming.", 2
+            )
+        )
         run("flac", "-s", "-f", "-o", put("click-44k.flac"), src44)
-        out.append(expected("click-44k.flac", "flac", 44100, c44, n44, c44, n44,
-                            "No trimming.", 2))
+        out.append(
+            expected(
+                "click-44k.flac", "flac", 44100, c44, n44, c44, n44, "No trimming.", 2
+            )
+        )
 
         # LAME writes a Xing/Info + LAME tag: encoder delay 576, padding recorded.
         run("lame", "--quiet", "-b", "192", src44, put("click-lame-header.mp3"))
-        out.append(expected("click-lame-header.mp3", "mp3", 44100, c44, n44, c44, n44,
-                            "LAME tag present: delay 576 + 529 decoder delay removed (1105); end padding removed.", 48,
-                            encoder_delay=576))
+        out.append(
+            expected(
+                "click-lame-header.mp3",
+                "mp3",
+                44100,
+                c44,
+                n44,
+                c44,
+                n44,
+                "LAME tag present: delay 576 + 529 decoder delay removed (1105); end padding removed.",
+                48,
+                encoder_delay=576,
+            )
+        )
         # Same encoder, tag switched off: nothing in the file signals the 576 encoder delay.
         run("lame", "--quiet", "-t", "-b", "192", src44, put("click-no-header.mp3"))
-        out.append(expected("click-no-header.mp3", "mp3", 44100, c44, n44,
-                            [c + 576 for c in c44], None,
-                            "No Xing/LAME frame: spec removes only the 529 decoder delay, so the 576-sample "
-                            "encoder delay stays and each click lands 576 samples after its source position.", 48,
-                            encoder_delay_unsignalled=576))
+        out.append(
+            expected(
+                "click-no-header.mp3",
+                "mp3",
+                44100,
+                c44,
+                n44,
+                [c + 576 for c in c44],
+                None,
+                "No Xing/LAME frame: spec removes only the 529 decoder delay, so the 576-sample "
+                "encoder delay stays and each click lands 576 samples after its source position.",
+                48,
+                encoder_delay_unsignalled=576,
+            )
+        )
 
         # AAC-LC in M4A; ffmpeg writes an edit list (media_time = 1024 priming).
         aac = put("click-aac-editlist.m4a")
-        run("ffmpeg", "-y", "-loglevel", "error", "-i", src44, "-c:a", "aac", "-b:a", "128k", aac)
-        out.append(expected("click-aac-editlist.m4a", "mp4", 44100, c44, n44, c44, n44,
-                            "AAC-LC, edit list removes the 1024-sample priming.", 48, priming=1024))
+        run(
+            "ffmpeg",
+            "-y",
+            "-loglevel",
+            "error",
+            "-i",
+            src44,
+            "-c:a",
+            "aac",
+            "-b:a",
+            "128k",
+            aac,
+        )
+        out.append(
+            expected(
+                "click-aac-editlist.m4a",
+                "mp4",
+                44100,
+                c44,
+                n44,
+                c44,
+                n44,
+                "AAC-LC, edit list removes the 1024-sample priming.",
+                48,
+                priming=1024,
+            )
+        )
         # Same stream, edit list removed, priming only in iTunSMPB.
         padding = ((n44 + 1024 + 1023) // 1024) * 1024 - n44 - 1024
         to_itunsmpb_only(aac, put("click-aac-itunsmpb.m4a"), 1024, padding, n44)
-        out.append(expected("click-aac-itunsmpb.m4a", "mp4", 44100, c44, n44, c44, n44,
-                            "AAC-LC, no edit list; iTunSMPB atom carries priming 1024, padding and length.", 48,
-                            priming=1024, itunsmpb_padding=padding))
+        out.append(
+            expected(
+                "click-aac-itunsmpb.m4a",
+                "mp4",
+                44100,
+                c44,
+                n44,
+                c44,
+                n44,
+                "AAC-LC, no edit list; iTunSMPB atom carries priming 1024, padding and length.",
+                48,
+                priming=1024,
+                itunsmpb_padding=padding,
+            )
+        )
 
         run("opusenc", "--quiet", "--bitrate", "128", src48, put("click-48k.opus"))
-        out.append(expected("click-48k.opus", "ogg", 48000, c48, n48, c48, n48,
-                            "Opus, 48 kHz; pre-skip from the header is removed.", 48))
+        out.append(
+            expected(
+                "click-48k.opus",
+                "ogg",
+                48000,
+                c48,
+                n48,
+                c48,
+                n48,
+                "Opus, 48 kHz; pre-skip from the header is removed.",
+                48,
+            )
+        )
 
         # Made on macOS 26.2, not regenerated here: afconvert -f m4af -d aac -b 128000 click-44k.wav
         # (Apple encoder: priming 2112, remainder 824, iTunSMPB atom, no edit list).
-        out.append(expected("click-aac-apple.m4a", "mp4", 44100, c44, n44, c44, n44,
-                            "AAC-LC from Apple's encoder (afconvert, macOS 26.2): no edit list, iTunSMPB priming 2112, "
-                            "padding 824. Committed as made; generate.py does not recreate it.", 48,
-                            priming=2112, itunsmpb_padding=824))
+        out.append(
+            expected(
+                "click-aac-apple.m4a",
+                "mp4",
+                44100,
+                c44,
+                n44,
+                c44,
+                n44,
+                "AAC-LC from Apple's encoder (afconvert, macOS 26.2): no edit list, iTunSMPB priming 2112, "
+                "padding 824. Committed as made; generate.py does not recreate it.",
+                48,
+                priming=2112,
+                itunsmpb_padding=824,
+            )
+        )
 
-        json.dump({"timeline": "gapless-v1", "clicks_seconds": CLICK_SECONDS, "vectors": out},
-                  open(put("expected.json"), "w"), indent=2)
+        json.dump(
+            {"timeline": "gapless-v1", "clicks_seconds": CLICK_SECONDS, "vectors": out},
+            open(put("expected.json"), "w"),
+            indent=2,
+        )
         open(put("expected.json"), "a").write("\n")
     finally:
         shutil.rmtree(tmp)

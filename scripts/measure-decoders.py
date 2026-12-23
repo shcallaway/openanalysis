@@ -17,7 +17,15 @@ Decoders:
               including user@host; nothing else is touched on the Mac.
 Stdlib only. The click detector is a port of detect_clicks() in crates/openanalysis-vectors.
 """
-import json, os, shlex, subprocess, sys, tempfile, wave, struct
+
+import json
+import os
+import shlex
+import struct
+import subprocess
+import sys
+import tempfile
+import wave
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VEC = os.path.join(ROOT, "vectors")
@@ -58,8 +66,13 @@ def measure_wav(decoder, name, path):
         raw = w.readframes(n)
     vals = struct.unpack("<%dh" % (len(raw) // 2), raw)
     mono = [sum(vals[i * ch : (i + 1) * ch]) / ch / 32768.0 for i in range(n)]
-    return {"decoder": decoder, "file": name, "sample_rate": rate, "length_samples": n,
-            "clicks": detect_clicks(mono)}
+    return {
+        "decoder": decoder,
+        "file": name,
+        "sample_rate": rate,
+        "length_samples": n,
+        "clicks": detect_clicks(mono),
+    }
 
 
 def expected():
@@ -69,7 +82,11 @@ def expected():
 def run_symphonia(vectors):
     res = []
     for v in vectors:
-        r = subprocess.run([BIN, "measure", os.path.join(VEC, v["file"])], capture_output=True, text=True)
+        r = subprocess.run(
+            [BIN, "measure", os.path.join(VEC, v["file"])],
+            capture_output=True,
+            text=True,
+        )
         res.append(json.loads(r.stdout))
     return res
 
@@ -79,14 +96,36 @@ def run_ffmpeg(vectors):
     with tempfile.TemporaryDirectory() as t:
         for v in vectors:
             out = os.path.join(t, "o.wav")
-            r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", os.path.join(VEC, v["file"]),
-                                "-f", "wav", "-acodec", "pcm_s16le", out], capture_output=True, text=True)
-            res.append(measure_wav("ffmpeg", v["file"], out) if r.returncode == 0 else
-                       {"decoder": "ffmpeg", "file": v["file"], "error": r.stderr.strip()[:200]})
+            r = subprocess.run(
+                [
+                    "ffmpeg",
+                    "-v",
+                    "error",
+                    "-y",
+                    "-i",
+                    os.path.join(VEC, v["file"]),
+                    "-f",
+                    "wav",
+                    "-acodec",
+                    "pcm_s16le",
+                    out,
+                ],
+                capture_output=True,
+                text=True,
+            )
+            res.append(
+                measure_wav("ffmpeg", v["file"], out)
+                if r.returncode == 0
+                else {
+                    "decoder": "ffmpeg",
+                    "file": v["file"],
+                    "error": r.stderr.strip()[:200],
+                }
+            )
     return res
 
 
-SWIFT = r'''
+SWIFT = r"""
 import AVFoundation
 let a = CommandLine.arguments
 let outDir = a[1]
@@ -108,25 +147,33 @@ for p in a.dropFirst(2) {
     }
   } catch { print("ERR \(name): \(error)") }
 }
-'''
+"""
 
 
 def run_coreaudio(vectors):
     ssh = shlex.split(os.environ["OA_MAC_SSH"])
+
     def remote(cmd, **kw):
         return subprocess.run(ssh + [cmd], capture_output=True, **kw)
+
     d = remote("mktemp -d /tmp/oa-vectors.XXXXXX", text=True).stdout.strip()
     assert d.startswith("/tmp/oa-vectors."), d
     res = []
     try:
         names = [v["file"] for v in vectors]
-        tar = subprocess.run(["tar", "-C", VEC, "-cf", "-"] + names, capture_output=True).stdout
+        tar = subprocess.run(
+            ["tar", "-C", VEC, "-cf", "-"] + names, capture_output=True
+        ).stdout
         subprocess.run(ssh + [f"cd {d} && tar -xf -"], input=tar, check=True)
         subprocess.run(ssh + [f"cat > {d}/avf.swift"], input=SWIFT.encode(), check=True)
-        sh = ("cd %s && mkdir -p af avf && " % d +
-              "for f in %s; do afconvert -f WAVE -d LEI16 \"$f\" \"af/$f.wav\" 2>\"af/$f.err\"; done; " % " ".join(names) +
-              "swiftc -O avf.swift -o avfbin >/dev/null 2>swiftc.err; ./avfbin avf %s 2>&1 | head -20; " % " ".join(names) +
-              "sw_vers -productVersion; tar -cf - af avf")
+        sh = (
+            "cd %s && mkdir -p af avf && " % d
+            + 'for f in %s; do afconvert -f WAVE -d LEI16 "$f" "af/$f.wav" 2>"af/$f.err"; done; '
+            % " ".join(names)
+            + "swiftc -O avf.swift -o avfbin >/dev/null 2>swiftc.err; ./avfbin avf %s 2>&1 | head -20; "
+            % " ".join(names)
+            + "sw_vers -productVersion; tar -cf - af avf"
+        )
         out = subprocess.run(ssh + [sh], capture_output=True).stdout
         # stdout = text lines, then the tar stream; split at the first tar header ('af/')
         cut = out.find(b"af/")
@@ -135,8 +182,15 @@ def run_coreaudio(vectors):
         with tempfile.TemporaryDirectory() as t:
             subprocess.run(["tar", "-C", t, "-xf", "-"], input=tarb, check=True)
             for v in vectors:
-                for tag, sub, label in (("coreaudio-afconvert", "af", "afconvert"), ("coreaudio-avfoundation", "avf", "AVAudioFile")):
-                    p = os.path.join(t, sub, (v["file"] if sub == "af" else "avf-" + v["file"]) + ".wav")
+                for tag, sub, label in (
+                    ("coreaudio-afconvert", "af", "afconvert"),
+                    ("coreaudio-avfoundation", "avf", "AVAudioFile"),
+                ):
+                    p = os.path.join(
+                        t,
+                        sub,
+                        (v["file"] if sub == "af" else "avf-" + v["file"]) + ".wav",
+                    )
                     if os.path.exists(p) and os.path.getsize(p) > 44:
                         r = measure_wav(tag, v["file"], p)
                     else:
@@ -145,7 +199,11 @@ def run_coreaudio(vectors):
                         if sub == "af" and os.path.exists(ep):
                             err = open(ep).read().strip().splitlines()[-1:] or [""]
                             err = err[0]
-                        r = {"decoder": tag, "file": v["file"], "error": err or f"{label} produced no output"}
+                        r = {
+                            "decoder": tag,
+                            "file": v["file"],
+                            "error": err or f"{label} produced no output",
+                        }
                     r["macos"] = osver[0]
                     res.append(r)
     finally:
@@ -160,11 +218,15 @@ ORDER = ["symphonia", "ffmpeg", "coreaudio-afconvert", "coreaudio-avfoundation"]
 def render(meas, vectors):
     by = {(m["decoder"], m["file"]): m for m in meas}
     decs = [d for d in ORDER if any(k[0] == d for k in by)]
-    lines = ["# Timing results", "",
-             "Generated by `scripts/measure-decoders.py` from `vectors/measurements.json`. Offset = measured click position "
-             "minus the `gapless-v1` position in `expected.json` (samples, and ms at the file's rate). "
-             "Positive = the decoder puts the click later than the spec. Length offset = decoded frames minus the spec length "
-             "(blank where the spec does not fix a length).", ""]
+    lines = [
+        "# Timing results",
+        "",
+        "Generated by `scripts/measure-decoders.py` from `vectors/measurements.json`. Offset = measured click position "
+        "minus the `gapless-v1` position in `expected.json` (samples, and ms at the file's rate). "
+        "Positive = the decoder puts the click later than the spec. Length offset = decoded frames minus the spec length "
+        "(blank where the spec does not fix a length).",
+        "",
+    ]
     hdr = "| Vector | Spec first click | " + " | ".join(decs) + " |"
     lines += [hdr, "|" + "---|" * (len(decs) + 2)]
     for v in vectors:
@@ -188,10 +250,19 @@ def render(meas, vectors):
                 if v["spec_length_samples"] is not None:
                     s += f"; len {m['length_samples'] - v['spec_length_samples']:+d}"
                 cells.append(s)
-        lines.append(f"| `{v['file']}` | {v['spec_click_samples'][0]} | " + " | ".join(cells) + " |")
+        lines.append(
+            f"| `{v['file']}` | {v['spec_click_samples'][0]} | "
+            + " | ".join(cells)
+            + " |"
+        )
     macs = sorted({m.get("macos") for m in meas if m.get("macos")})
-    lines += ["", "Decoders: symphonia 0.5.5 (gapless on); ffmpeg " + os.environ.get("OA_FFMPEG_VERSION", "") +
-              (f"; CoreAudio on macOS {', '.join(macs)}" if macs else "") + "."]
+    lines += [
+        "",
+        "Decoders: symphonia 0.5.5 (gapless on); ffmpeg "
+        + os.environ.get("OA_FFMPEG_VERSION", "")
+        + (f"; CoreAudio on macOS {', '.join(macs)}" if macs else "")
+        + ".",
+    ]
     return "\n".join(lines) + "\n"
 
 
@@ -205,7 +276,12 @@ def main():
         new += RUNNERS[w](vectors)
     got = {m["decoder"] for m in new}
     meas = [m for m in old if m["decoder"] not in got] + new
-    meas.sort(key=lambda m: (ORDER.index(m["decoder"]) if m["decoder"] in ORDER else 9, m["file"]))
+    meas.sort(
+        key=lambda m: (
+            ORDER.index(m["decoder"]) if m["decoder"] in ORDER else 9,
+            m["file"],
+        )
+    )
     json.dump(meas, open(path, "w"), indent=1)
     open(path, "a").write("\n")
     md = render(meas, vectors)
