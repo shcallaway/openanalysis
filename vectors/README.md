@@ -26,7 +26,7 @@ For the headerless MP3 (and the Xing frame without the extension) the spec remov
 ## Tools
 
 - `scripts/measure-decoders.py symphonia ffmpeg` and `OA_MAC_SSH='ssh ... user@mac' scripts/measure-decoders.py coreaudio` measure each decoder, merge into `measurements.json` and regenerate `RESULTS.md` (the table). CoreAudio is measured with `afconvert` and with `AVAudioFile`, in a temp directory on the Mac that is deleted afterwards.
-- `cargo run -p openanalysis-vectors -- check vectors` (CI) decodes every vector with symphonia 0.5.5, gapless on, the way DJC decodes, and compares with `expected.json`. Known symphonia deviations are recorded in `symphonia-known.json`; CI fails if a number changes in either direction, so an upgrade or a fix updates the record on purpose. It ends with a count line, for example `vectors: 8 files, 3 match the spec, 4 recorded symphonia deviations, 1 unsupported by symphonia, 0 failed`.
+- `cargo run -p openanalysis-vectors -- check vectors` (CI) decodes every vector with symphonia 0.5.5, gapless on, the way DJC decodes, and compares with `expected.json`. Known symphonia deviations are recorded in `symphonia-known.json`; CI fails if a number changes in either direction, so an upgrade or a fix updates the record on purpose. It ends with a count line, for example `vectors: 16 files, 6 match the spec, 9 recorded symphonia deviations, 1 unsupported by symphonia, 0 failed`. The `GRID` line reports the tempo-change sidecar expanded onto its clicks.
 - `generate.py` rebuilds the files (needs ffmpeg, lame, flac, opusenc).
 
 ## Results (measured Dec 22-23 2026)
