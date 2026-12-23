@@ -28,3 +28,5 @@ jobs:
         run: cargo build --workspace
       - name: Smoke run over examples
         run: scripts/smoke.sh
+      - name: Smoke run of audio_sha256
+        run: scripts/smoke-hash.sh
