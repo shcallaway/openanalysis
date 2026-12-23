@@ -29,7 +29,7 @@ cat "$tmp/write.log"
 grep -q "^loss: none" "$tmp/write.log" || fail "write reported loss"
 [ -f "$tmp/out/MyLists/Sets.subfolders/Warm-up.vdjfolder" ] || fail "nested playlist not written"
 for f in "$tmp/out/database.xml" "$tmp/out/MyLists/All.vdjfolder"; do
-  total="$(wc -l < "$f")"
+  total="$(wc -l < "$f" | tr -d ' ')"
   crlf="$(grep -c $'\r$' "$f")"
   [ "$total" = "$crlf" ] || fail "$f is not CRLF throughout ($crlf of $total lines)"
 done
