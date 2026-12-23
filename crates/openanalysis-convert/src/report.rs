@@ -222,4 +222,23 @@ pub fn align_ids(doc: &Document, written: &[usize], back: &mut Document) -> bool
         (Some(a), Some(b)) => walk(a, b, &map),
         _ => false,
     }
+    // An app without folders flattens them, so the trees need not line up: every
+    // reference still gets the document's track id.
+    fn remap(cs: &mut [Collection], map: &BTreeMap<String, String>) {
+        for c in cs {
+            match c {
+                Collection::Folder { children, .. } => remap(children, map),
+                Collection::Playlist { tracks, .. } => {
+                    for t in tracks.iter_mut() {
+                        if let Some(n) = map.get(t) {
+                            *t = n.clone();
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if let Some(b) = &mut back.collections {
+        remap(b, &map);
+    }
 }

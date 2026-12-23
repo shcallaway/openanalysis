@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `openanalysis convert --from mixxx` / `--to mixxx`: Mixxx `mixxxdb.sqlite` (schema 39, Mixxx 2.4 and 2.5) to and from OpenAnalysis. Writes only to a new file. Timing measured on macOS (CoreAudio); Windows and Linux unmeasured.
 - `openanalysis convert`: Traktor NML (`--from/--to traktor-nml`), and app to app in one command (`--from rekordbox-xml --to traktor-nml`). A variable-tempo grid Traktor cannot hold is listed per track. Traktor's timing offsets are unmeasured until `vectors/TRAKTOR-TIMING.md` has been run.
 - `openanalysis convert --from/--to virtualdj`: VirtualDJ `database.xml` (and `MyLists` playlists when given the VirtualDJ folder) to and from OpenAnalysis, with `--ids-from` and the measured loss report. VirtualDJ's timing is unmeasured until `vectors/VIRTUALDJ-TIMING.md` has been run.
 - `openanalysis convert`: Rekordbox XML to and from OpenAnalysis, with `--ids-from` and a measured loss report (new crate `openanalysis-convert`). Rekordbox's timing offsets are unmeasured until `vectors/REKORDBOX-TIMING.md` has been run.

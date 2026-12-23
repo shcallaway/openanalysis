@@ -5,6 +5,7 @@
 //! (hashing, the timeline, the loss report, ids) lives here and is shared.
 
 pub mod ids;
+pub mod mixxx;
 pub mod probe;
 pub mod rekordbox;
 pub mod report;
@@ -20,7 +21,7 @@ use openanalysis::Document;
 use std::path::Path;
 
 /// Adapter names accepted by `--from` and `--to`.
-pub const ADAPTERS: &[&str] = &["rekordbox-xml", "serato", "traktor-nml", "virtualdj"];
+pub const ADAPTERS: &[&str] = &["rekordbox-xml", "serato", "traktor-nml", "virtualdj", "mixxx"];
 
 /// Something the converter skipped or changed, and why.
 #[derive(Debug, Clone)]
@@ -73,6 +74,7 @@ pub fn adapter(name: &str) -> Option<Box<dyn Adapter>> {
         "serato" => Some(Box::new(serato::Serato)),
         "traktor-nml" => Some(Box::new(traktor::TraktorNml)),
         "virtualdj" => Some(Box::new(virtualdj::VirtualDj)),
+        "mixxx" => Some(Box::new(mixxx::Mixxx)),
         _ => None,
     }
 }

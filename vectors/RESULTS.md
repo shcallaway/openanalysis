@@ -66,3 +66,23 @@ Most likely to be wrong: MP3 with a header frame but no trusted LAME extension, 
 ## VirtualDJ
 
 **UNMEASURED.** VirtualDJ's offsets from `gapless-v1` have not been measured with the click vectors. `openanalysis-convert` assumes none: a VirtualDJ position in seconds is a `gapless-v1` position for every container (`crates/openanalysis-convert/src/virtualdj.rs`, `to_gapless`). The only evidence is a third party's: Surco's measurements of VirtualDJ 8.5 on macOS (https://github.com/surco-app/surco, `docs/virtualdj-medidas.md`) found VirtualDJ's own analysis (`Scan Phase`, the automix `realStart` point) identical to within 0.11 ms across the same song as MP3, FLAC, WAV, AIFF and AAC/M4A, and its beat grid within 4.7 ms of Surco's in all five. That shows VirtualDJ treats the five containers alike; it does not show that its clock is `gapless-v1`, which is a claim about where time 0 sits in an MP3 or an AAC file. `vectors/VIRTUALDJ-TIMING.md` is the checklist that settles it.
+
+## Mixxx
+
+Mixxx's frame `f` is the decoder's output sample `f`. On macOS it decodes MP3, AAC/M4A and the other formats through CoreAudio's `ExtAudioFile` (`soundsourcecoreaudio.cpp`; provider priority "Higher" for every type it supports) and starts its index range at `kAudioConverterPrimeInfo.leadingFrames`. `scripts/measure-extaudiofile.swift` reads each vector through `ExtAudioFile` the way Mixxx does and reports the first click, the file length and that prime info.
+
+Measured on macOS 26 (Darwin 27.2): for every vector, `leadingFrames` is 0 and the first click is where `gapless-v1` puts it (`expected.json`), including the MP3 and M4A files with priming, with a LAME tag, without one and with only `iTunSMPB`. So the Mixxx adapter applies no offset on macOS.
+
+| Vector | First click in `ExtAudioFile` frames | `gapless-v1` first click | Offset |
+|---|---|---|---|
+| `click-44k.flac`, `click-44k.wav` | 2156 | 2205 | 0 |
+| `click-lame-header.mp3`, `click-lame-badcrc.mp3`, `click-lame-mixedcase.mp3`, `click-lavc.mp3`, `click-itunsmpb.mp3` | 2156 | 2205 | 0 |
+| `click-no-header.mp3`, `click-xing-no-lame.mp3` | 2732 | 2781 | 0 |
+| `click-aac-apple.m4a` | 2155 | 2205 | 0 |
+| `click-aac-editlist.m4a`, `click-aac-itunsmpb.m4a`, `click-aac-editlist-itunsmpb.m4a` | 2156 | 2205 | 0 |
+| `click-48k.opus` | 2355 | 2400 | 0 |
+
+The first click here is the first frame above 0.1 in amplitude, which sits 45 to 50 frames before the nominal click position in every file alike (the click starts as a ramp), so the offset is read as the difference to the matching `expected.json` entry: 0 within one frame for every vector. Exact peak positions would need a finer threshold; the 529 and 1105 sample shifts the other decoders show above would be visible at this resolution.
+
+**UNMEASURED:** Mixxx on Windows (Media Foundation) and Linux (libmad for MP3, FAAD2 for M4A). The adapter does not correct for them.
+
