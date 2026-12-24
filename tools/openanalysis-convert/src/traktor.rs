@@ -47,7 +47,7 @@ pub struct TraktorNml;
 /// 1,152 samples, later; checked there on 20 MP3s against hand-tapped beats, +1.4 ms
 /// residual). Other containers are assumed to have no offset (dub saw AIFF within 4 ms);
 /// MP4/AAC has no evidence either way. Replace this with a measurement from the click
-/// vectors: `tools/openanalysis-convert/timing/TRAKTOR-TIMING.md`, `vectors/RESULTS.md`.
+/// vectors: `tools/openanalysis-convert/timing/TRAKTOR-TIMING.md`, `tools/openanalysis-convert/timing/RESULTS.md`.
 pub fn offset_samples(info: &FileInfo) -> u32 {
     if info.container == "mp3" && info.mp3_header_frame {
         1152

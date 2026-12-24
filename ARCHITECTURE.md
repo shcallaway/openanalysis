@@ -18,7 +18,7 @@ OpenAnalysis is a protocol in an ecosystem, like OpenTelemetry. This repository 
 
 ## Rules
 
-- Tools depend on the reference library, never the reverse. `scripts/check-layers.sh` runs in CI and fails if the `openanalysis` crate depends (including as a dev-dependency) on any other workspace crate, or if a tool sits under `crates/`.
+- Tools depend on the reference library, never the reverse. `scripts/check-layers.sh` runs in CI and fails if the `openanalysis` crate depends (including as a dev-dependency) on any other workspace crate, or if a tool sits under `crates/`, or if `spec/`, `schema/` or `vectors/` mention Hypnosis or DJC (case-insensitive).
 - The spec never names a DJ app's behaviour as a requirement. App mappings are documented with the adapters.
 - App data goes in `ext` under the app's own reverse-DNS key (for example `com.sherwoodcallaway.hypnosis`). It never becomes a core field because one app has it.
 - Published names stay as they are: the crates `openanalysis`, `openanalysis-convert`, `openanalysis-cli`, `openanalysis-vectors` and the single `openanalysis` binary. The binary is one program; `--help` groups `validate` and `hash` (reference library) apart from `convert` (tools).

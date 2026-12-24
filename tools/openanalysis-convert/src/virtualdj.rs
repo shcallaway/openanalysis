@@ -13,7 +13,7 @@
 //! rewrites (`raw`, keyed `Tags.Year` and so on), so a VirtualDJ round trip keeps them.
 //!
 //! VirtualDJ rejects a `database.xml` written with LF line endings as corrupt (measured by
-//! Surco, see `vectors/RESULTS.md`), so every file this adapter writes uses CRLF, except the
+//! Surco, see `tools/openanalysis-convert/timing/RESULTS.md`), so every file this adapter writes uses CRLF, except the
 //! `order` files, which VirtualDJ writes with LF.
 
 use crate::probe::{Ctx, FileInfo, HeaderCase};
