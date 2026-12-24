@@ -32,8 +32,12 @@ OpenAnalysis is a protocol in an ecosystem, like OpenTelemetry. This repository 
 
 When in doubt, it does not go in the protocol.
 
+## Publishing
+
+Only `openanalysis` (reference library) and `openanalysis-convert` (ecosystem tools) are published to crates.io, at one shared version. `openanalysis-cli` ships as prebuilt binaries and brew; `openanalysis-vectors` is internal. The release workflow publishes on a `v*` tag.
+
 ## Splitting later
 
 - Tools: `git subtree split --prefix=tools` (the three crates move together; they reference the reference crate by relative path, which becomes a version or git dependency).
-- Protocol: `spec/`, `schema/`, `vectors/`, `examples/` and the reference crate move together; the crate embeds `schema/` with `include_str!`.
+- Protocol: `spec/`, `schema/`, `vectors/`, `examples/` and the reference crate move together; the crate embeds the schemas with `include_str!`. The schema files live in `crates/openanalysis/schema/` (one copy, so the crate package contains them); `schema/` at the root is a symlink to it.
 - Revisit the split when a second reference library appears (another language), outside contributors start sending adapter PRs, or the adapters' release pace starts forcing protocol releases.

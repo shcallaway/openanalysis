@@ -112,6 +112,17 @@ cargo install --path tools/openanalysis-cli
 
 `cargo build` alone leaves the validator at `target/debug/openanalysis`.
 
+### Use from Rust
+
+Both libraries are on crates.io, with no account or token needed:
+
+```sh
+cargo add openanalysis            # parse, write, validate, hash
+cargo add openanalysis-convert    # the app adapters (Rekordbox, Traktor, VirtualDJ, Mixxx, Serato)
+```
+
+Docs: [docs.rs/openanalysis](https://docs.rs/openanalysis) and [docs.rs/openanalysis-convert](https://docs.rs/openanalysis-convert). The two crates share one version. A breaking change to either crate's Rust API is a major version bump.
+
 ### Validate and hash
 
 ```sh
