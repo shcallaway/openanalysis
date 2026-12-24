@@ -59,5 +59,9 @@ jobs:
           else
             echo "tools/openanalysis-convert/timing/rekordbox-clicks.xml not measured yet; skipped"
           fi
+      - name: Packaging (what crates.io would publish)
+        run: cargo package --locked -p openanalysis -p openanalysis-convert
+      - name: Publish dry run
+        run: cargo publish --dry-run --locked -p openanalysis -p openanalysis-convert
       - name: Smoke run of audio_sha256
         run: scripts/smoke-hash.sh

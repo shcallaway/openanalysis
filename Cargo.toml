@@ -3,8 +3,9 @@ resolver = "2"
 members = ["crates/openanalysis", "tools/openanalysis-cli", "tools/openanalysis-convert", "tools/openanalysis-vectors"]
 
 [workspace.package]
-version = "1.1.0"
+version = "1.2.0"
 edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/shcallaway/openanalysis"
 publish = false
+keywords = ["dj", "music", "audio", "rekordbox", "openanalysis"]

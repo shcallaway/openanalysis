@@ -5,10 +5,16 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-publish.workspace = true
+publish = true
+readme = "README.md"
+keywords.workspace = true
+categories = ["parser-implementations", "multimedia::audio"]
+documentation = "https://docs.rs/openanalysis-convert"
+homepage = "https://github.com/shcallaway/openanalysis"
+include = ["src/**", "README.md", "LICENSE*"]
 
 [dependencies]
-openanalysis = { path = "../../crates/openanalysis" }
+openanalysis = { path = "../../crates/openanalysis", version = "=1.2.0" }
 serde_json = { version = "1", features = ["preserve_order"] }
 roxmltree = "0.20"
 uuid = { version = "1", features = ["v7"] }

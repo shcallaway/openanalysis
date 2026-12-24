@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v1.2.0 — 2026-12-24
+
+- **Published on crates.io:** the reference library [`openanalysis`](https://crates.io/crates/openanalysis) and the converters [`openanalysis-convert`](https://crates.io/crates/openanalysis-convert), so apps depend on a released version instead of vendoring source. Both share this version number; from here, a breaking change to either crate's Rust API is a major bump. The CLI and `openanalysis-vectors` are not published (the CLI ships as binaries and brew). The release workflow publishes both crates on a tag (keyless trusted publishing when configured, otherwise the `CRATES_IO_TOKEN` secret) and skips a version already published.
+- The JSON Schemas now live in `crates/openanalysis/schema/` (one copy, shipped inside the crate); `schema/` at the repository root is a symlink to it. No change to the schemas or the specification.
+- CI runs `cargo package` and a `cargo publish --dry-run` on every PR.
 - Repository layout: the three tool crates (`openanalysis-convert`, `openanalysis-cli`, `openanalysis-vectors`) moved from `crates/` to `tools/`, and the per-app timing checklists from `vectors/` to `tools/openanalysis-convert/timing/`. Crate and binary names are unchanged. New `ARCHITECTURE.md` (protocol, reference library, tools, apps) and a CI check that the reference crate depends on no tool. `openanalysis --help` groups `validate` and `hash` apart from `convert`. No change to the specification.
 - Prebuilt `openanalysis` binaries on every release (macOS arm64 and x86_64, Linux arm64 and x86_64 static, Windows x86_64) with SHA256 sums, built by `.github/workflows/release.yml` on a `v*` tag (or run by hand for an existing tag).
 - Homebrew formula in `Formula/openanalysis.rb`: `brew tap shcallaway/openanalysis https://github.com/shcallaway/openanalysis && brew install openanalysis`. The release workflow opens the version bump on a branch.
