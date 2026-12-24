@@ -39,6 +39,8 @@ jobs:
         run: scripts/smoke-convert.sh
       - name: Convert round trip (Serato copies)
         run: scripts/smoke-serato.sh
+      - name: Convert Serato copies of files with damaged tags
+        run: scripts/smoke-serato-damaged.sh
       - name: Convert round trip and app to app (Traktor NML fixture)
         run: scripts/smoke-convert-traktor.sh
       - name: Convert round trip (VirtualDJ fixture and chain)
