@@ -54,4 +54,4 @@ Select the 15 click tracks in the collection and delete them (Remove from Collec
 
 ## What to do with the export
 
-Run `cargo run -p openanalysis-vectors -- rekordbox rekordbox-clicks.xml vectors`, record the measured offsets in `vectors/RESULTS.md` and commit the XML as `vectors/rekordbox-clicks.xml`, which turns on the ±1 ms CI check. If you are not a maintainer, attach the XML to an issue and a maintainer will do this.
+Run `cargo run -p openanalysis-vectors -- rekordbox rekordbox-clicks.xml vectors`, record the measured offsets in `tools/openanalysis-convert/timing/RESULTS.md` and commit the XML as `tools/openanalysis-convert/timing/rekordbox-clicks.xml`, which turns on the ±1 ms CI check. If you are not a maintainer, attach the XML to an issue and a maintainer will do this.

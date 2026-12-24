@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Enforces the layering in ARCHITECTURE.md: the reference library (crate `openanalysis`)
 # must not depend, directly or through other crates, on any ecosystem tool, and no tool
-# may live under crates/. Fails with the offending path.
+# may live under crates/. Also fails if the protocol layer (spec/, schema/, vectors/) names an app
+# (Hypnosis or DJC). Fails with the offending path.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 cargo metadata --format-version 1 --locked > "${TMPDIR:-/tmp}/oa-layers-meta.json"
@@ -40,3 +41,11 @@ if bad or misplaced:
     sys.exit(1)
 print("layers ok: openanalysis depends on no tool; crates/ holds only the reference crate")
 PY
+
+# The protocol layer never names an app. App mappings live with the adapters in tools/.
+if hits=$(grep -rniE 'hypnosis|djc' spec schema vectors); then
+  echo "protocol layer names an app (move it to tools/ or reword):" >&2
+  echo "$hits" >&2
+  exit 1
+fi
+echo "protocol layer ok: spec/, schema/ and vectors/ name no app"

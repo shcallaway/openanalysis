@@ -54,10 +54,10 @@ jobs:
         run: scripts/smoke-convert-xml-safe.sh
       - name: Rekordbox click vectors (within 1 ms)
         run: |
-          if [ -f vectors/rekordbox-clicks.xml ]; then
-            cargo run -q -p openanalysis-vectors -- rekordbox vectors/rekordbox-clicks.xml vectors
+          if [ -f tools/openanalysis-convert/timing/rekordbox-clicks.xml ]; then
+            cargo run -q -p openanalysis-vectors -- rekordbox tools/openanalysis-convert/timing/rekordbox-clicks.xml vectors
           else
-            echo "vectors/rekordbox-clicks.xml not measured yet; skipped"
+            echo "tools/openanalysis-convert/timing/rekordbox-clicks.xml not measured yet; skipped"
           fi
       - name: Smoke run of audio_sha256
         run: scripts/smoke-hash.sh

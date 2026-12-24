@@ -333,7 +333,7 @@ fn check(dir: &Path) -> ExitCode {
 /// Reads the Rekordbox click-vector export (`tools/openanalysis-convert/timing/REKORDBOX-TIMING.md`) through the
 /// converter and checks that each memory cue lands within 1 ms of a known click on the
 /// `gapless-v1` timeline. Also prints the residual per file: assumed offset plus residual
-/// is the measured Rekordbox offset to record in `RESULTS.md`.
+/// is the measured Rekordbox offset to record in `timing/RESULTS.md`.
 fn rekordbox(xml: &Path, dir: &Path) -> ExitCode {
     use openanalysis_convert::{adapter, rekordbox::offset_samples, Ctx};
     let expected: Value = match std::fs::read_to_string(dir.join("expected.json"))

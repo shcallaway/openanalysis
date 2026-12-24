@@ -26,12 +26,12 @@ For the headerless MP3 (and the Xing frame without the extension) the spec remov
 ## Tools
 
 - `scripts/measure-decoders.py symphonia ffmpeg` and `OA_MAC_SSH='ssh ... user@mac' scripts/measure-decoders.py coreaudio` measure each decoder, merge into `measurements.json` and regenerate `RESULTS.md` (the table). CoreAudio is measured with `afconvert` and with `AVAudioFile`, in a temp directory on the Mac that is deleted afterwards.
-- `cargo run -p openanalysis-vectors -- check vectors` (CI) decodes every vector with symphonia 0.5.5, gapless on, the way Hypnosis decodes, and compares with `expected.json`. Known symphonia deviations are recorded in `symphonia-known.json`; CI fails if a number changes in either direction, so an upgrade or a fix updates the record on purpose. It ends with a count line, for example `vectors: 16 files, 6 match the spec, 9 recorded symphonia deviations, 1 unsupported by symphonia, 0 failed`. The `GRID` line reports the tempo-change sidecar expanded onto its clicks.
+- `cargo run -p openanalysis-vectors -- check vectors` (CI) decodes every vector with symphonia 0.5.5 (a pure-Rust decoder), gapless on, and compares with `expected.json`. Known symphonia deviations are recorded in `symphonia-known.json`; CI fails if a number changes in either direction, so an upgrade or a fix updates the record on purpose. It ends with a count line, for example `vectors: 16 files, 6 match the spec, 9 recorded symphonia deviations, 1 unsupported by symphonia, 0 failed`. The `GRID` line reports the tempo-change sidecar expanded onto its clicks.
 - `generate.py` rebuilds the files (needs ffmpeg, lame, flac, opusenc).
 
 ## Results (measured Dec 22-23 2026)
 
-Offset = where the decoder puts the click minus the spec position; positive = later. Detector precision is under 1 sample on lossless and about 0.3 on lossy. Full table with length offsets: `RESULTS.md`.
+Offset = where the decoder puts the click minus the spec position; positive = later. Detector precision is under 1 sample on lossless and about 0.3 on lossy. Full table with length offsets: `RESULTS.md`. Per-app timing (Rekordbox, Serato, Traktor, VirtualDJ, Mixxx) is in `tools/openanalysis-convert/timing/`.
 
 | Vector | symphonia 0.5.5 | ffmpeg 8.0.1 | CoreAudio (afconvert and AVAudioFile agree) |
 | --- | --- | --- | --- |
@@ -58,21 +58,3 @@ The spec text (section 4) now carries these rules; CoreAudio is the reference de
 - **MP3:** trusted LAME extension (string `LAME`/`Lavf`/`Lavc`, or a valid tag CRC) → delay + 529; else ID3 `iTunSMPB` → priming + 529; else 529 only. A reader on symphonia or ffmpeg MUST compensate.
 - **MP4:** priming read from the file; edit list wins over `iTunSMPB`; neither → nothing removed. `duration` from the signalled length, never the decoded length.
 - **Opus:** pre-skip, confirmed by ffmpeg and CoreAudio; symphonia 0.5 cannot decode Opus.
-
-## Boundary-offset table for Hypnosis
-
-Hypnosis's clock is symphonia 0.5.5, gapless on. At the document boundary: `spec_time = hypnosis_time - offset / sample_rate`, and the reverse when reading; clamp at 0.
-
-| File class | offset (samples, at the file's sample rate) |
-| --- | --- |
-| WAV, FLAC, AIFF | 0 |
-| MP3 with a LAME extension symphonia trusts (`LAME` with a passing CRC, `Lavf`, `Lavc`) | 0 |
-| MP3 with a LAME extension only the spec trusts (`Lame3.100` with a valid CRC, or `LAME` with a failing CRC) | the extension's encoder delay + 529 |
-| MP3 with no trusted extension but an ID3 `iTunSMPB` | its priming + 529 |
-| MP3 with neither | 529 (12.0 ms at 44.1 kHz) |
-| M4A with an edit list | the edit list's first `media_time` |
-| M4A without an edit list, with `iTunSMPB` | the priming field of `iTunSMPB` (2nd value, hex) |
-| M4A with neither | 0 |
-| Opus | not decodable in Hypnosis |
-
-The AAC and iTunes-MP3 offsets depend on the file, so the adapter parses the edit list, `iTunSMPB` and the LAME extension itself; symphonia 0.5.5 exposes none of them.
