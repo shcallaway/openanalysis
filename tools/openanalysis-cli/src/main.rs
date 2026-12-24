@@ -1,4 +1,6 @@
-//! `openanalysis validate <file...>` and `openanalysis hash <audio...>`
+//! The `openanalysis` binary. One binary, two layers (see ARCHITECTURE.md):
+//! `validate` and `hash` come from the reference library (`crates/openanalysis`),
+//! `convert` from the ecosystem tools (`tools/openanalysis-convert`).
 
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 use openanalysis::{validate_bytes, Layout};
@@ -9,7 +11,15 @@ use std::process::ExitCode;
 #[command(
     name = "openanalysis",
     version,
-    about = "An open format for DJ track analysis: beat grids, cues, key and more."
+    about = "An open format for DJ track analysis: beat grids, cues, key and more.",
+    help_template = "{about-with-newline}\n{usage-heading} {usage}\n\n\
+Reference library (the format itself):\n\
+\x20 validate  Check documents against the JSON Schema and the spec's semantic rules\n\
+\x20 hash      Print the tag-proof audio_sha256 of audio files\n\n\
+Tools (built on the format, not part of it):\n\
+\x20 convert   Convert a DJ library between an app's format and an openanalysis document\n\n\
+\x20 help      Print this message or the help of the given subcommand(s)\n\n\
+{all-args}"
 )]
 struct Cli {
     #[command(subcommand)]

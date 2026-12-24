@@ -12,6 +12,6 @@ name = "openanalysis"
 path = "src/main.rs"
 
 [dependencies]
-openanalysis = { path = "../openanalysis" }
+openanalysis = { path = "../../crates/openanalysis" }
 openanalysis-convert = { path = "../openanalysis-convert" }
 clap = { version = "4", features = ["derive"] }

@@ -330,7 +330,7 @@ fn check(dir: &Path) -> ExitCode {
     }
 }
 
-/// Reads the Rekordbox click-vector export (`vectors/REKORDBOX-TIMING.md`) through the
+/// Reads the Rekordbox click-vector export (`tools/openanalysis-convert/timing/REKORDBOX-TIMING.md`) through the
 /// converter and checks that each memory cue lands within 1 ms of a known click on the
 /// `gapless-v1` timeline. Also prints the residual per file: assumed offset plus residual
 /// is the measured Rekordbox offset to record in `RESULTS.md`.

@@ -221,7 +221,7 @@ A conforming validator checks all of these on top of the schema:
 
 ## 16. Reference implementation
 
-`crates/openanalysis` (library: types, validator, `hash::audio_sha256`, `grid::beats`, `grid::display_bpm`) and `crates/openanalysis-cli` (`openanalysis validate <file...>`, `openanalysis hash <audio...>`) implement this specification. `vectors/` holds the timing vectors: short click files whose click positions on the `gapless-v1` timeline are known, with every decoder's measured difference. `examples/` is the conformance corpus: every file in `examples/` MUST validate and every file in `examples/invalid/` MUST NOT.
+`crates/openanalysis` (library: types, validator, `hash::audio_sha256`, `grid::beats`, `grid::display_bpm`) implements this specification, and the `openanalysis validate` and `openanalysis hash` commands expose it. `vectors/` holds the timing vectors: short click files whose click positions on the `gapless-v1` timeline are known, with every decoder's measured difference. `examples/` is the conformance corpus: every file in `examples/` MUST validate and every file in `examples/invalid/` MUST NOT.
 
 ## Appendix A. Borrowed standards
 

@@ -44,7 +44,7 @@ const NL: &str = "\r\n";
 /// UNMEASURED. Surco's published measurements (https://github.com/surco-app/surco,
 /// `docs/virtualdj-medidas.md`) found VirtualDJ's positions on the same clock for MP3, FLAC,
 /// WAV, AIFF and AAC/M4A files, so this is the identity. Nobody has checked it against
-/// the OpenAnalysis click vectors yet (`vectors/VIRTUALDJ-TIMING.md`).
+/// the OpenAnalysis click vectors yet (`tools/openanalysis-convert/timing/VIRTUALDJ-TIMING.md`).
 pub fn to_gapless(vdj: f64, _case: HeaderCase, _rate: u32) -> f64 {
     round(vdj, 6)
 }

@@ -11,7 +11,7 @@ The test files are 2-second clicks in `vectors/`: silence with four short clicks
 3. For each file below: load it on a deck, zoom the waveform in as far as it goes, move the playhead onto the middle of the first click (0.05 s in; the first spike at 0.25 s in `click-tempo-change.flac`), and set **hot cue 1** there. Don't name or colour it, and don't edit grids.
 4. Close Serato. It writes the cue into each file's tags; nothing needs exporting.
 5. Record each file's cue position (the cue is in `Serato Markers2`; `openanalysis convert <scratch folder's _Serato_> --from serato -o clicks.oa.json` shows it, with the current assumed offsets applied). The measured offset is the cue time Serato stored minus the spec's first click in `expected.json`.
-6. Replace the table in `vectors/RESULTS.md` (section Serato) and `offset_ms` in `crates/openanalysis-convert/src/serato/mod.rs`, and delete the scratch folder.
+6. Replace the table in `vectors/RESULTS.md` (section Serato) and `offset_ms` in `tools/openanalysis-convert/src/serato/mod.rs`, and delete the scratch folder.
 
 ## Files
 

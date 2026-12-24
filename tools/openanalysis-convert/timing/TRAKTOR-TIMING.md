@@ -45,6 +45,6 @@ Quit Traktor (it writes `collection.nml` on exit). The file is `~/Documents/Nati
 openanalysis convert collection.nml --from traktor-nml -o clicks.oa.json
 ```
 
-For every click file the hot cue's `time` in `clicks.oa.json` should be 0.05 (0.25 for `click-tempo-change.flac`). The offset `openanalysis-convert` assumed is already subtracted, so each file's `time` minus 0.05 is the residual in seconds: round it to the nearest offset the header explains and put it in `vectors/RESULTS.md` (Traktor section) and `offset_samples` in `crates/openanalysis-convert/src/traktor.rs`. A cue placed by hand carries its own placement error of about a millisecond.
+For every click file the hot cue's `time` in `clicks.oa.json` should be 0.05 (0.25 for `click-tempo-change.flac`). The offset `openanalysis-convert` assumed is already subtracted, so each file's `time` minus 0.05 is the residual in seconds: round it to the nearest offset the header explains and put it in `vectors/RESULTS.md` (Traktor section) and `offset_samples` in `tools/openanalysis-convert/src/traktor.rs`. A cue placed by hand carries its own placement error of about a millisecond.
 
 Then delete the 14 tracks from the collection.
