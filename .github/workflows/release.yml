@@ -72,6 +72,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: write
+      actions: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -108,3 +110,6 @@ jobs:
           gh pr create --head "$branch" --base main --title "brew: openanalysis $TAG" \
             --body "Updates Formula/openanalysis.rb to $TAG (checksums from the release assets). Opened by the Release workflow." \
             || echo "::warning::Could not open the PR (Actions may not create PRs here). Open it from branch $branch."
+          # PRs opened with GITHUB_TOKEN don't trigger CI, so dispatch it on the branch;
+          # its `check` result lands on the head commit the PR's required check needs.
+          gh workflow run ci.yml --ref "$branch" -R "$GITHUB_REPOSITORY"
