@@ -1,0 +1,110 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build and attach assets to (for example v1.1.0)"
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  build:
+    name: build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: aarch64-apple-darwin, os: macos-14 }
+          - { target: x86_64-apple-darwin, os: macos-14 }
+          - { target: x86_64-unknown-linux-musl, os: ubuntu-latest, zig: true }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-latest, zig: true }
+          - { target: x86_64-pc-windows-msvc, os: windows-latest }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Install zig and cargo-zigbuild
+        if: matrix.zig
+        run: pip install ziglang cargo-zigbuild
+      - name: Build (zig, static musl)
+        if: matrix.zig
+        run: cargo zigbuild --release --locked -p openanalysis-cli --target ${{ matrix.target }}
+      - name: Build
+        if: "!matrix.zig"
+        run: cargo build --release --locked -p openanalysis-cli --target ${{ matrix.target }}
+      - name: Package
+        shell: bash
+        run: |
+          name="openanalysis-${TAG}-${{ matrix.target }}"
+          mkdir "$name"
+          ext=""
+          [ "${{ matrix.os }}" = "windows-latest" ] && ext=".exe"
+          cp "target/${{ matrix.target }}/release/openanalysis$ext" "$name/"
+          cp README.md LICENSE LICENSE-APACHE "$name/"
+          if [ -n "$ext" ]; then
+            7z a "$name.zip" "$name" >/dev/null
+            echo "ASSET=$name.zip" >> "$GITHUB_ENV"
+          else
+            tar czf "$name.tar.gz" "$name"
+            echo "ASSET=$name.tar.gz" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-${{ matrix.target }}
+          path: ${{ env.ASSET }}
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: asset-*
+          merge-multiple: true
+      - name: Checksums and upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum * > "openanalysis-${TAG}-SHA256SUMS.txt"
+          cat "openanalysis-${TAG}-SHA256SUMS.txt"
+          gh release upload "$TAG" * --clobber -R "$GITHUB_REPOSITORY"
+      - name: Update the Homebrew formula on a branch and open a PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${TAG#v}"
+          sum() { grep "openanalysis-${TAG}-$1\." dist/*SHA256SUMS.txt | cut -d' ' -f1; }
+          python3 scripts/update-formula.py Formula/openanalysis.rb "$version" \
+            "$(sum aarch64-apple-darwin)" "$(sum x86_64-apple-darwin)" \
+            "$(sum aarch64-unknown-linux-musl)" "$(sum x86_64-unknown-linux-musl)"
+          if git diff --quiet; then echo "formula already at $TAG"; exit 0; fi
+          branch="formula/$TAG"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git commit -am "brew: openanalysis $TAG"
+          git push -f origin "$branch"
+          gh pr create --head "$branch" --base main --title "brew: openanalysis $TAG" \
+            --body "Updates Formula/openanalysis.rb to $TAG (checksums from the release assets). Opened by the Release workflow." \
+            || echo "::warning::Could not open the PR (Actions may not create PRs here). Open it from branch $branch."

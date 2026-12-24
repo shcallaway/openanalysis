@@ -37,15 +37,32 @@ A DJ's most valuable work is the prep layered on audio files: beat grids (with t
 
 ## Install
 
-You need a Rust toolchain. No account or token is required.
+No account or token is required once the repository is public.
+
+**Homebrew (macOS and Linux):**
+
+```sh
+brew tap shcallaway/openanalysis https://github.com/shcallaway/openanalysis
+brew install openanalysis
+```
+
+**Prebuilt download:** pick the archive for your machine from the [latest release](https://github.com/shcallaway/openanalysis/releases/latest) (macOS arm64 and x86_64, Linux arm64 and x86_64 as static binaries, Windows x86_64), check it against the `SHA256SUMS` file on the release, unpack it and put `openanalysis` on your `PATH`. The macOS binaries are not signed, so a browser download is quarantined by Gatekeeper; clear it once with:
+
+```sh
+xattr -d com.apple.quarantine openanalysis
+```
+
+(Homebrew installs are not affected.)
+
+**From source** (needs a Rust toolchain):
 
 ```sh
 git clone https://github.com/shcallaway/openanalysis.git
 cd openanalysis
-cargo build
+cargo install --path crates/openanalysis-cli
 ```
 
-The validator is then at `target/debug/openanalysis`. `cargo install --path crates/openanalysis-cli` puts it on your `PATH`.
+`cargo build` alone leaves the validator at `target/debug/openanalysis`.
 
 ## Usage
 

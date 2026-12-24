@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Prebuilt `openanalysis` binaries on every release (macOS arm64 and x86_64, Linux arm64 and x86_64 static, Windows x86_64) with SHA256 sums, built by `.github/workflows/release.yml` on a `v*` tag (or run by hand for an existing tag).
+- Homebrew formula in `Formula/openanalysis.rb`: `brew tap shcallaway/openanalysis https://github.com/shcallaway/openanalysis && brew install openanalysis`. The release workflow opens the version bump on a branch.
+
 ## v1.1.0 — 2026-12-23
 
 - `openanalysis convert`: Rekordbox XML to and from OpenAnalysis, with `--ids-from` and a measured loss report (new crate `openanalysis-convert`). Rekordbox's timing offsets are unmeasured until `vectors/REKORDBOX-TIMING.md` has been run.
