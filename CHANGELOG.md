@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Repository layout: the three tool crates (`openanalysis-convert`, `openanalysis-cli`, `openanalysis-vectors`) moved from `crates/` to `tools/`, and the per-app timing checklists from `vectors/` to `tools/openanalysis-convert/timing/`. Crate and binary names are unchanged. New `ARCHITECTURE.md` (protocol, reference library, tools, apps) and a CI check that the reference crate depends on no tool. `openanalysis --help` groups `validate` and `hash` apart from `convert`. No change to the specification.
 - Prebuilt `openanalysis` binaries on every release (macOS arm64 and x86_64, Linux arm64 and x86_64 static, Windows x86_64) with SHA256 sums, built by `.github/workflows/release.yml` on a `v*` tag (or run by hand for an existing tag).
 - Homebrew formula in `Formula/openanalysis.rb`: `brew tap shcallaway/openanalysis https://github.com/shcallaway/openanalysis && brew install openanalysis`. The release workflow opens the version bump on a branch.
 

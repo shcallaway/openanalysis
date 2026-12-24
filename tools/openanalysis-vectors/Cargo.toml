@@ -12,7 +12,7 @@ name = "oa-vectors"
 path = "src/main.rs"
 
 [dependencies]
-openanalysis = { path = "../openanalysis" }
+openanalysis = { path = "../../crates/openanalysis" }
 openanalysis-convert = { path = "../openanalysis-convert" }
 serde_json = { version = "1", features = ["preserve_order"] }
 # Same version and feature set Hypnosis decodes with.

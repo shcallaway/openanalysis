@@ -25,7 +25,7 @@ Decoders: symphonia 0.5.5 (gapless on); ffmpeg 8.0.1; CoreAudio on macOS 26.2.
 
 ## Rekordbox
 
-**UNMEASURED.** Rekordbox's offsets from `gapless-v1` have not been measured yet. Until the click-vector XML from `vectors/REKORDBOX-TIMING.md` exists, `openanalysis-convert` uses the offsets Hypnosis applies for its symphonia decoder (Hypnosis `docs/openanalysis.md`), chosen from the file's header (`crates/openanalysis-convert/src/rekordbox.rs`, `offset_samples`):
+**UNMEASURED.** Rekordbox's offsets from `gapless-v1` have not been measured yet. Until the click-vector XML from `tools/openanalysis-convert/timing/REKORDBOX-TIMING.md` exists, `openanalysis-convert` uses the offsets Hypnosis applies for its symphonia decoder (Hypnosis `docs/openanalysis.md`), chosen from the file's header (`tools/openanalysis-convert/src/rekordbox.rs`, `offset_samples`):
 
 | File header | Assumed Rekordbox offset (samples) |
 |---|---|
@@ -40,7 +40,7 @@ Not covered by Hypnosis's table, so most likely to be wrong: MP3 with only an `i
 
 ## Serato
 
-**UNMEASURED.** Serato's offsets from `gapless-v1` have not been measured: the timing session in `vectors/SERATO-TIMING.md` is skipped for now. `openanalysis-convert` uses Mixxx's `guessTimingOffsetMillis` where it applies (`crates/openanalysis-convert/src/serato/mod.rs`, `offset_ms`). Mixxx's numbers are relative to CoreAudio, whose clock equals `gapless-v1` on every vector above; Serato's position = spec position minus the offset.
+**UNMEASURED.** Serato's offsets from `gapless-v1` have not been measured: the timing session in `tools/openanalysis-convert/timing/SERATO-TIMING.md` is skipped for now. `openanalysis-convert` uses Mixxx's `guessTimingOffsetMillis` where it applies (`tools/openanalysis-convert/src/serato/mod.rs`, `offset_ms`). Mixxx's numbers are relative to CoreAudio, whose clock equals `gapless-v1` on every vector above; Serato's position = spec position minus the offset.
 
 | File | Assumed Serato offset (ms) | Status |
 |---|---|---|
@@ -53,7 +53,7 @@ The session decides the real numbers and whether `HeaderCase` needs a split for 
 
 ## Traktor
 
-**UNMEASURED.** Traktor's offsets from `gapless-v1` have not been measured, and Traktor is closed, so there is no source to read them from. `openanalysis-convert` uses the one published measurement it could find: the dub project's notes (`docs/spec/LIBRARY-FORMATS.md`, "Traktor's MP3 timeline is one frame later"), checked there on 20 MP3s against hand-tapped beats (+1.4 ms residual). Chosen from the file's header (`crates/openanalysis-convert/src/traktor.rs`, `offset_samples`):
+**UNMEASURED.** Traktor's offsets from `gapless-v1` have not been measured, and Traktor is closed, so there is no source to read them from. `openanalysis-convert` uses the one published measurement it could find: the dub project's notes (`docs/spec/LIBRARY-FORMATS.md`, "Traktor's MP3 timeline is one frame later"), checked there on 20 MP3s against hand-tapped beats (+1.4 ms residual). Chosen from the file's header (`tools/openanalysis-convert/src/traktor.rs`, `offset_samples`):
 
 | File | Assumed Traktor offset (samples) |
 |---|---|
@@ -62,10 +62,10 @@ The session decides the real numbers and whether `HeaderCase` needs a split for 
 | WAV, FLAC, AIFF, Ogg | 0 (dub saw AIFF within 4 ms) |
 | MP4/M4A | 0 (no evidence either way) |
 
-Most likely to be wrong: MP3 with a header frame but no trusted LAME extension, and all MP4/M4A. `vectors/TRAKTOR-TIMING.md` is the click checklist; replace this section with the measured table once it has been run.
+Most likely to be wrong: MP3 with a header frame but no trusted LAME extension, and all MP4/M4A. `tools/openanalysis-convert/timing/TRAKTOR-TIMING.md` is the click checklist; replace this section with the measured table once it has been run.
 ## VirtualDJ
 
-**UNMEASURED.** VirtualDJ's offsets from `gapless-v1` have not been measured with the click vectors. `openanalysis-convert` assumes none: a VirtualDJ position in seconds is a `gapless-v1` position for every container (`crates/openanalysis-convert/src/virtualdj.rs`, `to_gapless`). The only evidence is a third party's: Surco's measurements of VirtualDJ 8.5 on macOS (https://github.com/surco-app/surco, `docs/virtualdj-medidas.md`) found VirtualDJ's own analysis (`Scan Phase`, the automix `realStart` point) identical to within 0.11 ms across the same song as MP3, FLAC, WAV, AIFF and AAC/M4A, and its beat grid within 4.7 ms of Surco's in all five. That shows VirtualDJ treats the five containers alike; it does not show that its clock is `gapless-v1`, which is a claim about where time 0 sits in an MP3 or an AAC file. `vectors/VIRTUALDJ-TIMING.md` is the checklist that settles it.
+**UNMEASURED.** VirtualDJ's offsets from `gapless-v1` have not been measured with the click vectors. `openanalysis-convert` assumes none: a VirtualDJ position in seconds is a `gapless-v1` position for every container (`tools/openanalysis-convert/src/virtualdj.rs`, `to_gapless`). The only evidence is a third party's: Surco's measurements of VirtualDJ 8.5 on macOS (https://github.com/surco-app/surco, `docs/virtualdj-medidas.md`) found VirtualDJ's own analysis (`Scan Phase`, the automix `realStart` point) identical to within 0.11 ms across the same song as MP3, FLAC, WAV, AIFF and AAC/M4A, and its beat grid within 4.7 ms of Surco's in all five. That shows VirtualDJ treats the five containers alike; it does not show that its clock is `gapless-v1`, which is a claim about where time 0 sits in an MP3 or an AAC file. `tools/openanalysis-convert/timing/VIRTUALDJ-TIMING.md` is the checklist that settles it.
 
 ## Mixxx
 

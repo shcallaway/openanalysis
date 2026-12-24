@@ -52,7 +52,7 @@ const DEFAULT_LOOP: [u8; 3] = [0x27, 0xaa, 0xe1];
 /// tells two MP3 cases apart, so the mapping here is a guess: a trusted LAME header is
 /// Mixxx's case A (12 ms) and everything else its cases C and D (60 ms); case B (40 ms) is
 /// never chosen. Every other container is 0. The Serato timing session in
-/// `vectors/SERATO-TIMING.md` replaces all of it.
+/// `tools/openanalysis-convert/timing/SERATO-TIMING.md` replaces all of it.
 pub fn offset_ms(container: &str, case: HeaderCase) -> f64 {
     match (container, case) {
         ("mp3", HeaderCase::Mp3TrustedLame) => 12.0,
