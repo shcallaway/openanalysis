@@ -6,7 +6,7 @@ All notable changes to the specification. Format: [Keep a Changelog](https://kee
 
 ### Pre-release review (Dec 23 2026)
 
-Gaps found while moving DJC onto the format, fixed before release. The version stays 1.0.0 because nothing was published; no field was removed or renamed.
+Gaps found while moving Hypnosis (the author's DJ app, then called DJC) onto the format, fixed before release. The version stays 1.0.0 because nothing was published; no field was removed or renamed.
 
 - **Timeline (section 4), measured against 16 timing vectors** with symphonia, ffmpeg and CoreAudio (`vectors/RESULTS.md`; CoreAudio matches every vector):
   - MP3: the LAME extension is trusted when its encoder string begins with `LAME`, `Lavf` or `Lavc`, or its tag CRC is valid (re-tagged `Lame3.100` files). New: an ID3v2 `iTunSMPB` comment (iTunes MP3s) gives the priming when there is no trusted extension. Without either, only the 529 decoder-delay samples are removed (unchanged), and a Xing frame without the extension counts as no header. Metadata frames produce no samples; frames that fail to decode keep their length.

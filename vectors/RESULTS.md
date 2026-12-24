@@ -25,7 +25,7 @@ Decoders: symphonia 0.5.5 (gapless on); ffmpeg 8.0.1; CoreAudio on macOS 26.2.
 
 ## Rekordbox
 
-**UNMEASURED.** Rekordbox's offsets from `gapless-v1` have not been measured yet. Until the click-vector XML from `vectors/REKORDBOX-TIMING.md` exists, `openanalysis-convert` uses the offsets DJC applies for its symphonia decoder (DJC `docs/openanalysis.md`), chosen from the file's header (`crates/openanalysis-convert/src/rekordbox.rs`, `offset_samples`):
+**UNMEASURED.** Rekordbox's offsets from `gapless-v1` have not been measured yet. Until the click-vector XML from `vectors/REKORDBOX-TIMING.md` exists, `openanalysis-convert` uses the offsets Hypnosis applies for its symphonia decoder (Hypnosis `docs/openanalysis.md`), chosen from the file's header (`crates/openanalysis-convert/src/rekordbox.rs`, `offset_samples`):
 
 | File header | Assumed Rekordbox offset (samples) |
 |---|---|
@@ -36,7 +36,7 @@ Decoders: symphonia 0.5.5 (gapless on); ffmpeg 8.0.1; CoreAudio on macOS 26.2.
 | MP4, no edit list, `iTunSMPB` | its priming field |
 | MP4, neither | 0 |
 
-Not covered by DJC's table, so most likely to be wrong: MP3 with only an `iTunSMPB` (the spec removes priming + 529; the table says 529) and an MP3 whose extension is trusted only by its CRC. Once the XML is exported, `cargo run -p openanalysis-vectors -- rekordbox vectors/rekordbox-clicks.xml vectors` prints the measured offset per file (assumed offset plus the residual); replace this section with that table. A cue placed by hand carries its own placement error, so round each measurement to the nearest offset the header explains.
+Not covered by Hypnosis's table, so most likely to be wrong: MP3 with only an `iTunSMPB` (the spec removes priming + 529; the table says 529) and an MP3 whose extension is trusted only by its CRC. Once the XML is exported, `cargo run -p openanalysis-vectors -- rekordbox vectors/rekordbox-clicks.xml vectors` prints the measured offset per file (assumed offset plus the residual); replace this section with that table. A cue placed by hand carries its own placement error, so round each measurement to the nearest offset the header explains.
 
 ## Serato
 

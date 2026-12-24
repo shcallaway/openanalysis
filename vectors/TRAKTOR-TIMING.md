@@ -2,7 +2,7 @@
 
 This measures where Traktor puts time 0 for each kind of audio file, so that cues and grids converted between Traktor and OpenAnalysis land on the same moment of the music. You put one hot cue on the first click of each of 14 short test files and hand over `collection.nml`. Nothing else is needed.
 
-Traktor is not installed on Sherwood's Macs, so this is for whoever has it. The converter never touches Traktor's library: it reads a copy.
+Nobody on the project has Traktor installed, so this is for whoever has it. The converter never touches Traktor's library: it reads a copy.
 
 The test files are 2-second clicks: silence with four short clicks. They are in `vectors/` of the repo (`shcallaway/openanalysis`). Copy the `click-*` files to a scratch folder first.
 
