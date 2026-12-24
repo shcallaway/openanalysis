@@ -5,7 +5,9 @@
   OA_MAC_SSH='ssh -i key user@mac' scripts/measure-decoders.py coreaudio
 
 Results are merged into vectors/measurements.json (only the decoders named are updated), then
-vectors/RESULTS.md (decoders) and tools/openanalysis-convert/timing/RESULTS.md (per-app sections) are regenerated from it. Offsets are measured click position minus the spec
+vectors/RESULTS.md (decoders) and
+tools/openanalysis-convert/timing/RESULTS.md (per-app sections) are regenerated from it.
+Offsets are measured click position minus the spec
 position in vectors/expected.json, in samples (and ms at the file's sample rate); a positive
 offset means the decoder output puts the click later than gapless-v1 says.
 
@@ -394,7 +396,13 @@ def render_apps() -> str:
     )
     return head + "".join(
         "\n" + s.strip("\n") + "\n"
-        for s in (REKORDBOX_SECTION, SERATO_SECTION, TRAKTOR_SECTION, VIRTUALDJ_SECTION, MIXXX_SECTION)
+        for s in (
+            REKORDBOX_SECTION,
+            SERATO_SECTION,
+            TRAKTOR_SECTION,
+            VIRTUALDJ_SECTION,
+            MIXXX_SECTION,
+        )
     )
 
 
