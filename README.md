@@ -3,6 +3,7 @@
 OpenAnalysis is an open JSON format for DJ track analysis (beat grids, cues, loops, key, phrases and crates), with a JSON Schema, a conformance corpus and a Rust validator.
 
 [![CI](https://github.com/shcallaway/openanalysis/actions/workflows/ci.yml/badge.svg)](https://github.com/shcallaway/openanalysis/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/shcallaway/openanalysis)](https://github.com/shcallaway/openanalysis/releases)
 [![License: Apache-2.0 and CC BY 4.0](https://img.shields.io/badge/license-Apache--2.0%20%2B%20CC%20BY%204.0-blue)](LICENSE)
 
 ```text
@@ -21,6 +22,18 @@ git clone https://github.com/shcallaway/openanalysis.git && cd openanalysis && c
 ```
 
 A DJ's most valuable work is the prep layered on audio files: beat grids (with tempo changes), hot and memory cues, loops, keys, phrases and crates. Every app keeps it in its own closed format. OpenAnalysis is a small, documented format for that data. Not affiliated with OALabs' "OpenAnalysis" malware-research project. The canonical domain is `openanalysis.dev`; the schema `$id`s use it.
+
+## Converters
+
+`openanalysis convert` reads and writes these app formats (details under [Convert](#convert)):
+
+| App | Format | Read | Write |
+|---|---|---|---|
+| Rekordbox | XML export | yes | yes |
+| Traktor | `collection.nml` | yes | yes |
+| Serato | `_Serato_` folder and tags | yes | yes (copies only) |
+| VirtualDJ | `database.xml`, `MyLists` | yes | yes |
+| Mixxx | `mixxxdb.sqlite` | yes | yes (new file) |
 
 ## Install
 
@@ -173,7 +186,7 @@ Full examples: [`examples/Drop.mp3.oa.json`](examples/Drop.mp3.oa.json) (tempo c
 - VirtualDJ holds one tempo and one beat position per song, with no downbeat: a grid with tempo changes or meter changes loses them on the way into VirtualDJ (the loss report lists it). A single tempo is written as seconds per beat with twelve decimals, so it comes back exactly, and the first beat is assumed to be beat 1 of the bar. It has no cue roles (load, fade in, fade out), no energy, no phrases and no sample rate. It reads `MyLists` only: smart folders, `Folders` and the sampler are skipped, and a playlist entry for a song that is not in `database.xml` is dropped. A Windows-style path (`C:\Music\a.mp3`) is skipped and listed on a machine that does not have the file at that path, and `idx`, `Scan` and `Num` values written for songs that did not come from VirtualDJ are copied from other readers' notes, not checked against a running VirtualDJ.
 - Mixxx libraries made on Windows or Linux are read with macOS timing (see Convert). A written Mixxx library has `header_parsed` off, so Mixxx reads the tags and duration from each file on first load. Waveforms, cover art and Mixxx's other tables are not converted.
 - `convert` omits `audio.duration`, because XML has only whole seconds. A track with a missing or unreadable audio file is skipped.
-- The spec has not been published as a release yet, so details can still change without a version bump.
+- The spec has had no outside implementers yet, so expect clarifications and patch releases (see [spec/VERSIONING.md](spec/VERSIONING.md)).
 
 ## Development
 
@@ -195,7 +208,7 @@ CI runs the same steps plus the shared lint check for the Python scripts. PRs we
 
 ## Status
 
-Experimental. The 1.0.0 spec is a pre-release: nothing has been published, so the format can still change without a version bump. See [spec/CHANGELOG.md](spec/CHANGELOG.md).
+Experimental. The 1.0.0 spec follows [semantic versioning](spec/VERSIONING.md) but has had no outside implementers yet. See [spec/CHANGELOG.md](spec/CHANGELOG.md).
 
 ---
 

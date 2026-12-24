@@ -2,7 +2,7 @@
 
 This measures where Rekordbox puts time 0 for each kind of audio file, so that cues and grids converted between Rekordbox and OpenAnalysis land on the same moment of the music. You put one memory cue on the first click of each of 15 short test files and export the collection as XML. Nothing else is needed from you.
 
-The test files are 2-second clicks: silence with four short clicks. They are in `vectors/` of the repo (`shcallaway/openanalysis`, private). Hermes has copied them to `~/Desktop/openanalysis-click-vectors/` on your MacBook Pro, so you don't need the repo.
+The test files are 2-second clicks: silence with four short clicks. They are in `vectors/` of the repo (`shcallaway/openanalysis`). Copy the `click-*` files to `~/Desktop/openanalysis-click-vectors/` first.
 
 You will add 15 tracks to your Rekordbox collection. Delete them at the end (step 7); the export in step 6 keeps them.
 
@@ -52,6 +52,6 @@ File > **Export Collection in xml format** and save it as `rekordbox-clicks.xml`
 
 Select the 15 click tracks in the collection and delete them (Remove from Collection; leave the files).
 
-## What to send back
+## What to do with the export
 
-Nothing to copy. Tell Hermes "timing done" and the XML is picked up from `~/Desktop/rekordbox-clicks.xml`. Hermes then runs `cargo run -p openanalysis-vectors -- rekordbox rekordbox-clicks.xml vectors`, records the measured offsets in `vectors/RESULTS.md` and commits the XML as `vectors/rekordbox-clicks.xml`, which turns on the ±1 ms CI check.
+Run `cargo run -p openanalysis-vectors -- rekordbox rekordbox-clicks.xml vectors`, record the measured offsets in `vectors/RESULTS.md` and commit the XML as `vectors/rekordbox-clicks.xml`, which turns on the ±1 ms CI check. If you are not a maintainer, attach the XML to an issue and a maintainer will do this.

@@ -25,7 +25,7 @@ pub struct RekordboxXml;
 
 /// How far Rekordbox's clock runs behind `gapless-v1` for a file, in samples.
 ///
-/// UNMEASURED. These are the offsets DJC applies for its symphonia decoder (DJC
+/// UNMEASURED. These are the offsets Hypnosis applies for its symphonia decoder (Hypnosis
 /// `docs/openanalysis.md`), used until the Rekordbox click-vector XML has been measured
 /// (see `vectors/REKORDBOX-TIMING.md` and `vectors/RESULTS.md`).
 pub fn offset_samples(case: HeaderCase) -> u32 {

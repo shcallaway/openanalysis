@@ -2,7 +2,7 @@
 
 > An open format for DJ track analysis: beat grids, cues, key and more.
 
-Status: 1.0.0 (private until publication is decided). Licence: CC BY 4.0.
+Status: 1.0.0. Licence: CC BY 4.0.
 
 The key words MUST, MUST NOT, REQUIRED, SHOULD, SHOULD NOT, RECOMMENDED, MAY and OPTIONAL are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in capitals.
 
