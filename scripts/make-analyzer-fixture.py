@@ -3,6 +3,7 @@
 analyzer smoke test: 128 BPM in 4/4, kicks on every beat (the first of each bar louder),
 hats on the off-beats, a bass line and an A minor chord. The first beat falls at 0.100 s,
 so the expected grid is 128 BPM with a first downbeat at 0.100 s and the key is A:minor."""
+
 import math
 import struct
 import sys
@@ -14,7 +15,7 @@ FIRST_BEAT = 0.100
 SECONDS = 24.0
 
 
-def main(path):
+def main(path: str) -> None:
     n = int(RATE * SECONDS)
     out = [0.0] * n
     beat = 60.0 / BPM
@@ -55,7 +56,9 @@ def main(path):
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(RATE)
-        w.writeframes(b"".join(struct.pack("<h", int(v / peak * 0.9 * 32767)) for v in out))
+        w.writeframes(
+            b"".join(struct.pack("<h", int(v / peak * 0.9 * 32767)) for v in out)
+        )
 
 
 if __name__ == "__main__":
