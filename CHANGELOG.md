@@ -9,8 +9,14 @@
 
 ## Unreleased
 
+## v3.0.0 — 2026-12-25
+
 - **Specification 1.1:** the detail waveform, `analysis.waveform_detail` (spec section 10a): 150 points per second, four bands (`all`, `low`, `mid`, `high`), peak amplitude on a linear byte scale, stored uncompressed as a binary file next to the document and tied to the audio by `audio_sha256`. Optional; every 1.0 document stays valid. Vector `click-44k.flac.oa.waveform`, produced by `vectors/waveform.py`, never by a crate that reads audio.
-- **Breaking, `openanalysis`:** the public model structs and enums are `#[non_exhaustive]`, so a later additive spec field is not a breaking change. Build them with `Type::new(required fields)` (or `Default`) and set the optional fields on the result; `Collection::folder`, `Collection::playlist` and `with_ext` build collections, and `Collection::name` and `is_folder` read them. Matches on `Collection`, `CueKind` need a wildcard arm.
+- **Breaking, `openanalysis`:** the public model structs and enums are `#[non_exhaustive]`, so a later additive spec field is not a breaking change. Build them with `Type::new(required fields)` (or `Default`) and set the optional fields on the result; `Collection::folder`, `Collection::playlist` and `with_ext` build collections, and `Collection::name` and `is_folder` read them. Matches on `Collection`, `CueKind` need a wildcard arm. `Identity` also implements `Default`.
+- **`rekordbox-usb` writer uses stored waveforms:** when a track has a `waveform_detail` whose `audio_sha256` matches the track's audio and whose file is valid (found next to the document, right length, right `sha256`), the five Pioneer sections (PWAV, PWV2, PWV3, PWV4, PWV5) are built from it. This reshapes stored data and reads no audio. Bytes the caller supplies (`Ctx::waveform_override`, or `StickTrack::waveforms`) win. A track with neither, or with a stale or damaged stored waveform, gets none, and the loss report says which. Approximations: heights are 5 bits (PWV2 4 bits, PWV4 7 bits), PWV5 colours 3 bits per band, PWAV, PWV2 and PWV4 take the largest value over the points a column covers, whiteness comes from the band peaks. New `waveform` module and `Ctx::doc_dir`, `Ctx::waveform_dir`.
+- **`rekordbox-usb` reader stores the stick's waveform:** PWV5 becomes a stored detail waveform (`<audio file name>.oa.waveform` next to the output document, version 1.1). It is as exact as the stick: 5-bit height, 3-bit colour per band (reading it back and writing it again gives the same sections). A stick with no PWV5 gives none; PWV6 and PWV7 are not read yet.
+- `convert` to an `.oa.json` in another folder rewrites a stored waveform's `path` so it still reaches the same file.
+- `Ctx` has new public fields, so the convert crate also takes a major version. CI smoke `scripts/smoke-rekordbox-usb-waveform.sh`.
 
 ## v2.0.0 — 2026-12-25
 

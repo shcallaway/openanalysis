@@ -9,13 +9,18 @@
 //! `PIONEER/rekordbox/export.pdb` (plus the canonical `exportExt.pdb`), and every track gets
 //! its ANLZ files under `PIONEER/USBANLZ/`. Translation only: the beat grid, cues and loops
 //! are written as the document holds them, and nothing is detected and no audio is decoded.
-//! Waveform sections are written only when the caller supplies them (see
-//! [`stick::StickTrack::waveforms`]); the converter has none, so a stick it writes has no
-//! waveforms and the loss report says so. The output is deterministic: the same document and audio give byte-identical files.
+//! Waveform sections are built from the track's stored detail waveform (spec section 10a,
+//! when its `audio_sha256` matches the track's audio), or taken from the caller's bytes
+//! ([`Ctx::waveform_override`], [`stick::StickTrack::waveforms`]), which win. With neither,
+//! the stick has no waveforms and the loss report says so; see [`crate::waveform`] for what
+//! packing approximates. The output is deterministic: the same document and audio give byte-identical files.
 //!
 //! **Read** (`--from rekordbox-usb <dir>`) turns a stick, whether made by this adapter or by
 //! Rekordbox, into a document: metadata, key, tempo, beat grids, hot and memory cues, loops,
-//! phrases and playlists.
+//! phrases and playlists. When the caller gives the reader a folder for waveform files
+//! ([`Ctx::waveform_dir`], which `convert` sets for an `.oa.json` output), each track's PWV5
+//! section is stored as a detail waveform there, as exact as the stick (5-bit height, 3-bit
+//! colour per band).
 //!
 //! Mapping notes:
 //! - Cues: pad slot 0-7 is hot cue A-H (the stick has eight); no slot is a memory cue.
@@ -38,6 +43,7 @@ use crate::rekordbox::{
     build_grid, from_gapless, key_text, offset_samples, parse_date_added, parse_key, source,
     to_gapless, Row,
 };
+use crate::waveform;
 use crate::{ids, Adapter, Note, ReadOutcome, WriteOutcome};
 use anlz::{Beat, CUE_TYPE_LOOP, NO_LOOP};
 use openanalysis::{
@@ -168,10 +174,36 @@ fn prepare(
     let offset_secs = f64::from(offset_samples(info.case)) / f64::from(rate);
     let md = t.metadata.clone().unwrap_or_default();
     let an = t.analysis.as_ref();
-    approx.push(Note {
-        what: what.clone(),
-        why: "no waveform data supplied: written without waveforms, the deck shows none".into(),
-    });
+    let waveforms = if let Some(w) = ctx.waveform_override.get(&t.id) {
+        Some(w.clone())
+    } else {
+        match waveform::read_stored(ctx.doc_dir.as_deref(), t) {
+            Ok(Some(bytes)) => {
+                approx.push(Note {
+                    what: what.clone(),
+                    why: "waveform sections packed from the stored detail waveform: heights \
+                          5 bits, colours 3 bits per band, whiteness from the band peaks"
+                        .into(),
+                });
+                Some(waveform::pack(&bytes))
+            }
+            Ok(None) => {
+                approx.push(Note {
+                    what: what.clone(),
+                    why: "no waveform stored or supplied: written without waveforms, the deck shows none"
+                        .into(),
+                });
+                None
+            }
+            Err(why) => {
+                approx.push(Note {
+                    what: what.clone(),
+                    why: format!("{why}; written without waveforms, the deck shows none"),
+                });
+                None
+            }
+        }
+    };
     let mut note = |why: &str| {
         approx.push(Note {
             what: what.clone(),
@@ -280,7 +312,7 @@ fn prepare(
             phrases,
             duration_secs,
             sample_rate: rate,
-            waveforms: None,
+            waveforms,
         },
         info,
     ))
@@ -474,6 +506,8 @@ fn grid_rows(beats: &[Beat]) -> Vec<Row> {
 type RawCue = (u32, u8, u32, u32, String, (u8, u8, u8));
 
 struct Anlz {
+    /// PWV5 entries (2 bytes per point), when the `.EXT` file has them.
+    pwv5: Option<Vec<u8>>,
     beats: Vec<Beat>,
     cues: Vec<RawCue>,
     phrases: Option<anlz::ParsedPssi>,
@@ -481,6 +515,7 @@ struct Anlz {
 
 fn read_anlz(dat: &Path, ext: &Path, issues: &mut Vec<String>) -> Anlz {
     let mut out = Anlz {
+        pwv5: None,
         beats: Vec::new(),
         cues: Vec::new(),
         phrases: None,
@@ -525,6 +560,7 @@ fn read_anlz(dat: &Path, ext: &Path, issues: &mut Vec<String>) -> Anlz {
                 }
                 Err(e) => issues.push(format!("extended cues: {e}")),
             },
+            b"PWV5" => out.pwv5 = anlz::section_data(sec).map(<[u8]>::to_vec),
             b"PSSI" => match anlz::parse_pssi(sec) {
                 Ok(p) => out.phrases = Some(p),
                 Err(e) => issues.push(format!("phrases: {e}")),
@@ -698,7 +734,35 @@ fn read_track(
         v.play_count = (row.play_count > 0).then_some(u64::from(row.play_count));
         v
     };
-    let has_analysis = grid.is_some() || tempo.is_some() || key.is_some() || phrases.is_some();
+    let waveform_detail = match (&ctx.waveform_dir, &info.audio_sha256, &a.pwv5) {
+        (Some(dir), Some(audio_sha), Some(pwv5)) if pwv5.len() >= 2 => {
+            let bytes = waveform::unpack_pwv5(pwv5);
+            let file_name = audio_path
+                .file_name()
+                .map_or_else(|| "audio".into(), |n| n.to_string_lossy().into_owned());
+            match waveform::store(dir, &file_name, &bytes) {
+                Ok(path) => Some(waveform::block(
+                    path,
+                    &bytes,
+                    audio_sha.clone(),
+                    source(&app),
+                )),
+                Err(e) => {
+                    issues.push(Note {
+                        what: what.clone(),
+                        why: format!("waveform not stored: {e}"),
+                    });
+                    None
+                }
+            }
+        }
+        _ => None,
+    };
+    let has_analysis = grid.is_some()
+        || tempo.is_some()
+        || key.is_some()
+        || phrases.is_some()
+        || waveform_detail.is_some();
     Ok({
         let mut v = Track::new(ids::new_id(), {
             let mut v = Identity::default();
@@ -721,6 +785,7 @@ fn read_track(
             v.tempo = tempo;
             v.key = key;
             v.phrases = phrases;
+            v.waveform_detail = waveform_detail;
             v
         });
         v.cues = (!cues.is_empty()).then_some(cues);
@@ -829,8 +894,17 @@ fn read_stick(input: &Path, ctx: &mut Ctx) -> Result<ReadOutcome, String> {
             why: format!("{dropped} entries point at skipped tracks: dropped"),
         });
     }
+    let has_waveforms = tracks.iter().any(|t| {
+        t.analysis
+            .as_ref()
+            .is_some_and(|a| a.waveform_detail.is_some())
+    });
     let doc = {
-        let mut v = Document::new("openanalysis".into(), "1.0".into(), tracks);
+        let mut v = Document::new(
+            "openanalysis".into(),
+            if has_waveforms { "1.1" } else { "1.0" }.into(),
+            tracks,
+        );
         v.generator = Some({
             let mut v = Generator::new("openanalysis-convert".into());
             v.version = Some(env!("CARGO_PKG_VERSION").into());

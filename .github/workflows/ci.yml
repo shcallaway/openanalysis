@@ -46,6 +46,8 @@ jobs:
         run: scripts/smoke-convert.sh
       - name: Smoke run of the Rekordbox USB adapter
         run: scripts/smoke-rekordbox-usb.sh
+      - name: Stored waveforms on a Rekordbox USB stick (write, stale, read back)
+        run: scripts/smoke-rekordbox-usb-waveform.sh
       - name: Convert round trip (Serato copies)
         run: scripts/smoke-serato.sh
       - name: Convert Serato copies of files with damaged tags

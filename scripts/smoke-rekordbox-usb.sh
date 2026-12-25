@@ -34,7 +34,7 @@ done
 dat=$(find "$tmp/stick1/PIONEER/USBANLZ" -name 'ANLZ0000.DAT' | wc -l)
 ext=$(find "$tmp/stick1/PIONEER/USBANLZ" -name 'ANLZ0000.EXT' | wc -l)
 [ "$dat" -eq 6 ] && [ "$ext" -eq 6 ] || fail "expected 6 DAT and 6 EXT files, got $dat and $ext"
-grep -q "no waveform data supplied" "$tmp/write.log" || fail "loss report does not say the stick has no waveforms"
+grep -q "no waveform stored or supplied" "$tmp/write.log" || fail "loss report does not say the stick has no waveforms"
 if grep -rlE "PWAV|PWV[2-5]" "$tmp/stick1/PIONEER/USBANLZ" > /dev/null; then fail "a waveform section was written with no waveform data"; fi
 
 "$bin" convert "$tmp/a.oa.json" --to rekordbox-usb -o "$tmp/stick2" 2> /dev/null || fail "second write"
