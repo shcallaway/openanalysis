@@ -280,12 +280,13 @@ def from_document(track: dict[str, object]) -> dict[str, object]:
     grid = analysis.get("grid")
     if isinstance(grid, dict) and grid.get("markers"):
         marker = grid["markers"][0]
-        out["grid"] = Grid(
-            float(marker["bpm"]),
-            float(marker["time"]),
-            int(grid.get("beats_per_bar", 4)),
-        )
-        out["bpm"] = float(marker["bpm"])
+        bpb = int(grid.get("beats_per_bar", 4))
+        bpm = float(marker["bpm"])
+        # `bar_beat` is the marker's beat number in its bar (default 1): the next downbeat is
+        # (bpb - (bar_beat - 1)) % bpb beats on.
+        ahead = (bpb - (int(marker.get("bar_beat", 1)) - 1)) % bpb
+        out["grid"] = Grid(bpm, float(marker["time"]) + ahead * 60.0 / bpm, bpb)
+        out["bpm"] = bpm
     elif isinstance(analysis.get("tempo"), dict):
         out["bpm"] = float(analysis["tempo"]["bpm"])
     key = analysis.get("key")
