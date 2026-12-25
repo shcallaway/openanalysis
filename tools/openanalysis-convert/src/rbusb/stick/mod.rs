@@ -50,6 +50,10 @@ pub struct StickTrack {
     pub key: String,
     pub year: u16,
     pub track_number: u32,
+    pub disc_number: u16,
+    pub comment: String,
+    /// `YYYY-MM-DD`; `None` uses [`StickSpec::date_added`].
+    pub date_added: Option<String>,
     pub bpm: Option<f64>,
     pub bitrate_kbps: Option<u32>,
     /// Content hash of the audio, a key a caller can use for its own waveform cache.
@@ -76,7 +80,10 @@ pub struct StickPhrase {
 
 /// Seconds-to-milliseconds as Rekordbox stores times: whole ms, never negative.
 pub fn to_ms(secs: f64) -> u32 {
-    (secs * 1000.0).round().max(0.0).min(f64::from(u32::MAX) - 1.0) as u32
+    (secs * 1000.0)
+        .round()
+        .max(0.0)
+        .min(f64::from(u32::MAX) - 1.0) as u32
 }
 
 /// The grid as one [`Beat`] per beat in `[0, duration)`, on Rekordbox's clock. Each beat
@@ -151,6 +158,9 @@ pub struct StickSpec {
     pub tracks: Vec<StickTrack>,
     /// `YYYY-MM-DD`, stamped as each track's date-added.
     pub date_added: String,
+    /// Unix seconds recorded in the tamper manifest as the export time. `None` uses the
+    /// clock; the converter passes a fixed value so that its output is reproducible.
+    pub exported_at: Option<u64>,
     /// Write PSSI phrase-structure sections into the EXT ANLZ files. UNVERIFIED on
     /// hardware: whether a CDJ or XDJ renders phrase bars from them is untested.
     pub phrase_structure: bool,
@@ -337,7 +347,7 @@ pub fn export_stick_with_cache_cancellable(
     // complete export and its hashes certify nothing touched the library
     // since.
     check_cancelled(cancelled)?;
-    seal::write_seal(root, &lib, &pdb, anlz_sha256)?;
+    seal::write_seal(root, &lib, &pdb, anlz_sha256, spec.exported_at)?;
     check_cancelled(cancelled)?;
     std::fs::remove_file(incomplete).map_err(|e| RbError::Io(format!("complete export: {e}")))?;
 

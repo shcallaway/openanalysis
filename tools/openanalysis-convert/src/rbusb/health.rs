@@ -393,8 +393,8 @@ fn audio_check(root: &Path, lib: &crate::rbusb::pdb::ExportLibrary) -> Check {
 /// lists, which every exported track now carries via auto memory cues.)
 fn validate_anlz(path: &Path) -> Result<(), String> {
     let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let sections =
-        crate::rbusb::anlz::split_sections(&data).map_err(|e| format!("{}: {e}", path.display()))?;
+    let sections = crate::rbusb::anlz::split_sections(&data)
+        .map_err(|e| format!("{}: {e}", path.display()))?;
     if !sections.iter().any(|(m, _)| m == b"PPTH") {
         return Err(format!("{}: no PPTH section", path.display()));
     }

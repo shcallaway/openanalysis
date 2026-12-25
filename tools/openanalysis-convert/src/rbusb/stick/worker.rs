@@ -6,9 +6,9 @@ use std::path::Path;
 use super::cues::build_cue_lists;
 use super::paths::device_paths;
 use super::{AudioCache, AudioFacts, StickTrack};
-use openanalysis_waveform::{compute_waveforms, decode::decode_file, Waveforms};
 use crate::rbusb::anlz::{write_dat, write_ext, DatContent, ExtContent};
 use crate::rbusb::error::RbError;
+use openanalysis_waveform::{compute_waveforms, decode::decode_file, Waveforms};
 
 /// Per-track output of the parallel worker phase; everything the sequential
 /// PDB-assembly pass needs.

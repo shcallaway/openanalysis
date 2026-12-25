@@ -8,8 +8,8 @@
 //!   (`PWAV`, `PWV2`, `PWV3`, `PWV4`, `PWV5`). Deterministic: the same samples give the
 //!   same bytes.
 
-mod waveform;
 pub mod decode;
+mod waveform;
 
 pub use waveform::{compute_waveforms, Waveforms};
 

@@ -26,8 +26,10 @@ pub const INCOMPLETE_REL: &str = "PIONEER/openanalysis-export-incomplete.json";
 /// Earlier names of the same two files (the seal was first written by Hypnosis, and
 /// before that DJC). Sticks written by older builds carry these; they are still read
 /// (and cleaned up on re-export) but never written.
-pub const LEGACY_MANIFEST_RELS: [&str; 2] =
-    ["PIONEER/hypnosis-manifest.json", "PIONEER/djc-manifest.json"];
+pub const LEGACY_MANIFEST_RELS: [&str; 2] = [
+    "PIONEER/hypnosis-manifest.json",
+    "PIONEER/djc-manifest.json",
+];
 pub const LEGACY_INCOMPLETE_RELS: [&str; 2] = [
     "PIONEER/hypnosis-export-incomplete.json",
     "PIONEER/djc-export-incomplete.json",

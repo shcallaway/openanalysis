@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.3.0 — 2026-12-25
+
+- **Rekordbox USB adapter:** `openanalysis convert --to rekordbox-usb <dir>` writes an OpenAnalysis document and its audio as the `PIONEER/` layout a CDJ or XDJ reads (`export.pdb`, `exportExt.pdb`, `ANLZ0000.DAT/.EXT` per track, playlists and folders, copied audio), and `--from rekordbox-usb <dir>` reads a stick, made by this adapter or by Rekordbox, back into a document (metadata, key, tempo, beat grids, hot and memory cues, loops, phrases, playlists). The writer only writes to a new or empty folder, never touches the source audio, and is deterministic. The code moved here from Hypnosis's `rbexport`, so Hypnosis now depends on the published crates. Translation only: nothing is detected. Phrases are written as PSSI sections (unverified on hardware). Timing offsets are the Rekordbox XML ones (unmeasured).
+- **New crate `openanalysis-waveform`** (published, same version): audio decoding and the five Pioneer waveform variants, called by the USB adapter. An ecosystem tool, not part of the protocol or the reference library.
+- The tamper seal the stick writer leaves is now `PIONEER/openanalysis-manifest.json` (it was `hypnosis-manifest.json`); the old names are still read.
+- No change to the specification.
+
 ## Unreleased
 
 ## v1.2.0 — 2026-12-24

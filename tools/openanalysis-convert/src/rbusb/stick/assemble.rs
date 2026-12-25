@@ -92,7 +92,13 @@ pub(super) fn assemble_library(
                     key_id: keys.intern(&t.key),
                     year: t.year,
                     duration: o.duration.round() as u16,
-                    date_added: DString::new(spec.date_added.clone()),
+                    disc_number: t.disc_number,
+                    comment: DString::new(t.comment.clone()),
+                    date_added: DString::new(
+                        t.date_added
+                            .clone()
+                            .unwrap_or_else(|| spec.date_added.clone()),
+                    ),
                     analyze_path: DString::new(format!("{}/ANLZ0000.DAT", o.anlz_rel_dir)),
                     analyze_date: DString::new(spec.date_added.clone()),
                     title: DString::new(t.title.clone()),

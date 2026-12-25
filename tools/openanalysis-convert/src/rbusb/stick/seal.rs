@@ -15,11 +15,14 @@ pub(super) fn write_seal(
     lib: &ExportLibrary,
     pdb: &[u8],
     anlz_sha256: BTreeMap<String, String>,
+    exported_at: Option<u64>,
 ) -> Result<(), RbError> {
-    let exported_at = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
+    let exported_at = exported_at.unwrap_or_else(|| {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0)
+    });
     crate::rbusb::manifest::write_manifest(
         root,
         &crate::rbusb::manifest::DeviceManifest {

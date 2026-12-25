@@ -1,3 +1,6 @@
+// Rust 1.98 added chunks_exact_to_as_chunks; unknown on older toolchains. The moved
+// parsers keep their byte-exact form.
+#![allow(unknown_lints, clippy::chunks_exact_to_as_chunks)]
 //! Rekordbox USB adapter: the `PIONEER/` layout a CDJ or XDJ reads (`export.pdb`, the
 //! `.DAT`/`.EXT` analysis files, playlists and the audio files).
 //!
@@ -40,10 +43,10 @@ use openanalysis::{
     Analysis, Audio, Collection, Cue, CueKind, Document, Generator, Identity, Key, Metadata,
     PhraseSegment, Phrases, Tempo, Track,
 };
-use stick::{StickCue, StickPhrase, StickPlaylist, StickSpec, StickTrack};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::Path;
+use stick::{StickCue, StickPhrase, StickPlaylist, StickSpec, StickTrack};
 
 pub struct RekordboxUsb;
 
@@ -249,6 +252,16 @@ fn prepare(
                 .unwrap_or_default(),
             year: md.year.and_then(|y| u16::try_from(y).ok()).unwrap_or(0),
             track_number: md.track_number.unwrap_or(0),
+            disc_number: md
+                .disc_number
+                .and_then(|d| u16::try_from(d).ok())
+                .unwrap_or(0),
+            comment: md.comment.clone().unwrap_or_default(),
+            date_added: md
+                .date_added
+                .as_deref()
+                .and_then(|d| d.get(..10))
+                .map(String::from),
             bpm,
             bitrate_kbps: None,
             audio_sha256: info.audio_sha256.clone(),
@@ -352,13 +365,19 @@ fn write_stick(doc: &Document, output: &Path, ctx: &mut Ctx) -> Result<WriteOutc
         .filter_map(|d| d.get(..10))
         .max()
         .map(String::from)
-        .or_else(|| doc.created.as_deref().and_then(|c| c.get(..10)).map(String::from))
+        .or_else(|| {
+            doc.created
+                .as_deref()
+                .and_then(|c| c.get(..10))
+                .map(String::from)
+        })
         .unwrap_or_else(|| "1970-01-01".into());
     let spec = StickSpec {
         device_root: root.to_string_lossy().into_owned(),
         playlists: lists,
         tracks: tracks.clone(),
         date_added,
+        exported_at: Some(0),
         phrase_structure: true,
     };
     let manifest = stick::export_stick(&spec, |_| {}).map_err(|e| e.to_string())?;
@@ -423,9 +442,8 @@ fn grid_rows(beats: &[Beat]) -> Vec<Row> {
     let mut rows = Vec::new();
     let mut prev: Option<&Beat> = None;
     for b in beats {
-        let continues = prev.is_some_and(|p| {
-            p.tempo == b.tempo && b.beat_number == p.beat_number % meter + 1
-        });
+        let continues =
+            prev.is_some_and(|p| p.tempo == b.tempo && b.beat_number == p.beat_number % meter + 1);
         if !continues {
             rows.push(Row {
                 inizio: f64::from(b.time_ms) / 1000.0,
@@ -439,9 +457,12 @@ fn grid_rows(beats: &[Beat]) -> Vec<Row> {
     rows
 }
 
+/// A cue as the file holds it: pad (0 = memory), type, time, loop end, name, colour.
+type RawCue = (u32, u8, u32, u32, String, (u8, u8, u8));
+
 struct Anlz {
     beats: Vec<Beat>,
-    cues: Vec<(u32, u8, u32, u32, String, (u8, u8, u8))>,
+    cues: Vec<RawCue>,
     phrases: Option<anlz::ParsedPssi>,
 }
 
@@ -454,7 +475,10 @@ fn read_anlz(dat: &Path, ext: &Path, issues: &mut Vec<String>) -> Anlz {
     let dat_sections = sections(dat);
     let ext_sections = sections(ext);
     if dat_sections.is_none() {
-        issues.push(format!("{} is missing or unreadable: no grid, no cues", dat.display()));
+        issues.push(format!(
+            "{} is missing or unreadable: no grid, no cues",
+            dat.display()
+        ));
     }
     for (magic, sec) in dat_sections.iter().flatten() {
         if magic == b"PQTZ" {
@@ -478,7 +502,11 @@ fn read_anlz(dat: &Path, ext: &Path, issues: &mut Vec<String>) -> Anlz {
                             c.time_ms,
                             c.loop_time_ms,
                             c.comment,
-                            if c.hot_cue > 0 { c.hot_cue_color_rgb } else { (0, 0, 0) },
+                            if c.hot_cue > 0 {
+                                c.hot_cue_color_rgb
+                            } else {
+                                (0, 0, 0)
+                            },
                         )
                     }));
                 }
@@ -496,7 +524,14 @@ fn read_anlz(dat: &Path, ext: &Path, issues: &mut Vec<String>) -> Anlz {
             if magic == b"PCOB" {
                 match anlz::parse_pcob(sec) {
                     Ok((_, list)) => out.cues.extend(list.into_iter().map(|c| {
-                        (c.hot_cue, c.cue_type, c.time_ms, c.loop_time_ms, String::new(), (0, 0, 0))
+                        (
+                            c.hot_cue,
+                            c.cue_type,
+                            c.time_ms,
+                            c.loop_time_ms,
+                            String::new(),
+                            (0, 0, 0),
+                        )
                     })),
                     Err(e) => issues.push(format!("cues: {e}")),
                 }
@@ -528,7 +563,11 @@ fn read_track(
     }
     let audio_path = root.join(rel);
     let info = ctx.info(&audio_path).map_err(skip)?;
-    let rate = if row.sample_rate > 0 { row.sample_rate } else { 44100 };
+    let rate = if row.sample_rate > 0 {
+        row.sample_rate
+    } else {
+        44100
+    };
 
     let analyze = text(&row.analyze_path)
         .map(|p| root.join(p.trim_start_matches('/')))
@@ -562,12 +601,11 @@ fn read_track(
             why: g,
         });
     }
-    let tempo = (grid.is_none() && row.tempo > 0 && (2000..=99_900).contains(&row.tempo)).then(
-        || Tempo {
+    let tempo =
+        (grid.is_none() && row.tempo > 0 && (2000..=99_900).contains(&row.tempo)).then(|| Tempo {
             bpm: f64::from(row.tempo) / 100.0,
             source: Some(source(&app)),
-        },
-    );
+        });
     let key = names
         .keys
         .get(&row.key_id)
@@ -688,7 +726,11 @@ struct Names {
     keys: HashMap<u32, String>,
 }
 
-fn collections(lib: &pdb::ExportLibrary, by_pdb_id: &HashMap<u32, String>, dropped: &mut usize) -> Vec<Collection> {
+fn collections(
+    lib: &pdb::ExportLibrary,
+    by_pdb_id: &HashMap<u32, String>,
+    dropped: &mut usize,
+) -> Vec<Collection> {
     let mut children: BTreeMap<u32, Vec<&pdb::PlaylistTreeRow>> = BTreeMap::new();
     for r in &lib.playlist_tree {
         children.entry(r.parent_id).or_default().push(r);
@@ -755,7 +797,8 @@ fn read_stick(input: &Path, ctx: &mut Ctx) -> Result<ReadOutcome, String> {
             pdb_path.display()
         )
     })?;
-    let lib = pdb::read::read_export_pdb(&data).map_err(|e| format!("{}: {e}", pdb_path.display()))?;
+    let lib =
+        pdb::read::read_export_pdb(&data).map_err(|e| format!("{}: {e}", pdb_path.display()))?;
     let names = Names {
         artists: name_map(lib.artists.iter().map(|r| (r.id, &r.name))),
         albums: name_map(lib.albums.iter().map(|r| (r.id, &r.name))),
