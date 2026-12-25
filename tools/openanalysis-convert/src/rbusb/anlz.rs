@@ -148,10 +148,9 @@ pub struct DatContent {
     /// All zeros is valid (Rekordbox writes zeros for CBR files).
     pub vbr: Vec<u32>,
     pub beats: Vec<Beat>,
-    /// 400 monochrome preview columns (height 0-31 | whiteness<<5).
-    pub pwav: Vec<u8>,
-    /// 100 tiny preview columns (height 0-15 in the high nibble).
-    pub pwv2: Vec<u8>,
+    /// `(PWAV, PWV2)`: 400 monochrome preview columns (height 0-31 | whiteness<<5) and 100
+    /// tiny ones (height 0-15). `None` writes no waveform sections.
+    pub waveforms: Option<(Vec<u8>, Vec<u8>)>,
     /// Classic hot-cue list, already in file order (descending time).
     pub hot_cues: Vec<Cue>,
     /// Classic memory-cue list, already in file order (descending time).
@@ -162,12 +161,10 @@ pub struct DatContent {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExtContent {
     pub path: String,
-    /// Monochrome detail columns, 150 per second (1 byte each).
-    pub pwv3: Vec<u8>,
-    /// 1200 color preview columns × 6 bytes.
-    pub pwv4: Vec<u8>,
-    /// Color detail columns, 150 per second × 2 bytes.
-    pub pwv5: Vec<u8>,
+    /// `(PWV3, PWV4, PWV5)`: monochrome detail columns (150 per second, 1 byte each), 1200
+    /// color preview columns × 6 bytes, and color detail columns (150 per second × 2
+    /// bytes). `None` writes no waveform sections.
+    pub waveforms: Option<(Vec<u8>, Vec<u8>, Vec<u8>)>,
     /// Extended hot-cue list, already in file order (descending time).
     pub hot_cues: Vec<ExtendedCue>,
     /// Extended memory-cue list, already in file order (descending time).
@@ -412,15 +409,14 @@ fn pmai(sections: &[Vec<u8>]) -> Vec<u8> {
 
 /// Write a complete `.DAT` analysis file.
 pub fn write_dat(c: &DatContent) -> Vec<u8> {
-    pmai(&[
-        ppth(&c.path),
-        pvbr(&c.vbr),
-        pqtz(&c.beats),
-        pwav(&c.pwav),
-        pwv2(&c.pwv2),
-        pcob(CUE_LIST_HOT, &c.hot_cues),
-        pcob(CUE_LIST_MEMORY, &c.memory_cues),
-    ])
+    let mut sections = vec![ppth(&c.path), pvbr(&c.vbr), pqtz(&c.beats)];
+    if let Some((w, w2)) = &c.waveforms {
+        sections.push(pwav(w));
+        sections.push(pwv2(w2));
+    }
+    sections.push(pcob(CUE_LIST_HOT, &c.hot_cues));
+    sections.push(pcob(CUE_LIST_MEMORY, &c.memory_cues));
+    pmai(&sections)
 }
 
 /// Write a complete `.EXT` analysis file.
@@ -510,16 +506,18 @@ pub fn parse_pssi(sec: &[u8]) -> Result<ParsedPssi, RbError> {
 }
 
 pub fn write_ext(c: &ExtContent) -> Vec<u8> {
-    let mut sections = vec![
-        ppth(&c.path),
-        pwv3(&c.pwv3),
-        pcob_empty(CUE_LIST_HOT),
-        pcob_empty(CUE_LIST_MEMORY),
-        pco2(CUE_LIST_HOT, &c.hot_cues),
-        pco2(CUE_LIST_MEMORY, &c.memory_cues),
-        pwv5(&c.pwv5),
-        pwv4(&c.pwv4),
-    ];
+    let mut sections = vec![ppth(&c.path)];
+    if let Some((w3, _, _)) = &c.waveforms {
+        sections.push(pwv3(w3));
+    }
+    sections.push(pcob_empty(CUE_LIST_HOT));
+    sections.push(pcob_empty(CUE_LIST_MEMORY));
+    sections.push(pco2(CUE_LIST_HOT, &c.hot_cues));
+    sections.push(pco2(CUE_LIST_MEMORY, &c.memory_cues));
+    if let Some((_, w4, w5)) = &c.waveforms {
+        sections.push(pwv5(w5));
+        sections.push(pwv4(w4));
+    }
     if !c.phrases.is_empty() {
         // Last, matching the golden section order.
         sections.push(pssi(&c.phrases, 2, c.phrases_end_beat, 0));

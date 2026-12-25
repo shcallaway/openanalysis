@@ -130,7 +130,7 @@ jobs:
         id: oidc
         continue-on-error: true
         uses: rust-lang/crates-io-auth-action@v1
-      - name: Publish openanalysis, openanalysis-waveform, then openanalysis-convert (skips versions already published)
+      - name: Publish openanalysis, then openanalysis-convert (skips versions already published)
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.oidc.outputs.token || secrets.CRATES_IO_TOKEN }}
         run: |
@@ -140,7 +140,7 @@ jobs:
             exit 1
           fi
           version="${TAG#v}"
-          for crate in openanalysis openanalysis-waveform openanalysis-convert; do
+          for crate in openanalysis openanalysis-convert; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "https://crates.io/api/v1/crates/$crate/$version" -A "openanalysis-release (github.com/shcallaway/openanalysis)")
             if [ "$code" = "200" ]; then
               echo "$crate $version is already on crates.io; skipping"

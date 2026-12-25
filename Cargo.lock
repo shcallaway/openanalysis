@@ -686,7 +686,7 @@ checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
 name = "openanalysis"
-version = "1.3.0"
+version = "2.0.0"
 dependencies = [
  "base64",
  "flate2",
@@ -698,7 +698,7 @@ dependencies = [
 
 [[package]]
 name = "openanalysis-cli"
-version = "1.3.0"
+version = "2.0.0"
 dependencies = [
  "clap",
  "openanalysis",
@@ -707,11 +707,10 @@ dependencies = [
 
 [[package]]
 name = "openanalysis-convert"
-version = "1.3.0"
+version = "2.0.0"
 dependencies = [
  "base64",
  "openanalysis",
- "openanalysis-waveform",
  "rayon",
  "roxmltree",
  "rusqlite",
@@ -726,18 +725,11 @@ dependencies = [
 
 [[package]]
 name = "openanalysis-vectors"
-version = "1.3.0"
+version = "2.0.0"
 dependencies = [
  "openanalysis",
  "openanalysis-convert",
  "serde_json",
- "symphonia",
-]
-
-[[package]]
-name = "openanalysis-waveform"
-version = "1.3.0"
-dependencies = [
  "symphonia",
 ]
 

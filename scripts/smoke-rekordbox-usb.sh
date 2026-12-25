@@ -16,6 +16,15 @@ fail() { echo "FAIL: $*" >&2; status=1; }
 sed "s#@ROOT@#$PWD#" examples/rekordbox/library.xml > "$tmp/library.xml"
 "$bin" convert "$tmp/library.xml" --from rekordbox-xml -o "$tmp/a.oa.json" 2> /dev/null || fail "read xml"
 
+# The stick writer decodes no audio, so the length must come from the document: the Rekordbox
+# XML adapter records none, so give every track one (a caller with an analyser does the same).
+python3 - "$tmp/a.oa.json" <<'PY' || fail "set durations"
+import json, sys
+d = json.load(open(sys.argv[1]))
+for t in d["tracks"]:
+    t["audio"]["duration"] = 600.0
+json.dump(d, open(sys.argv[1], "w"))
+PY
 "$bin" convert "$tmp/a.oa.json" --to rekordbox-usb -o "$tmp/stick1" 2> "$tmp/write.log" || fail "write stick"
 cat "$tmp/write.log"
 grep -q "^wrote 6 of 6 tracks" "$tmp/write.log" || fail "expected 6 of 6 tracks written"
@@ -25,6 +34,8 @@ done
 dat=$(find "$tmp/stick1/PIONEER/USBANLZ" -name 'ANLZ0000.DAT' | wc -l)
 ext=$(find "$tmp/stick1/PIONEER/USBANLZ" -name 'ANLZ0000.EXT' | wc -l)
 [ "$dat" -eq 6 ] && [ "$ext" -eq 6 ] || fail "expected 6 DAT and 6 EXT files, got $dat and $ext"
+grep -q "no waveform data supplied" "$tmp/write.log" || fail "loss report does not say the stick has no waveforms"
+if grep -rlE "PWAV|PWV[2-5]" "$tmp/stick1/PIONEER/USBANLZ" > /dev/null; then fail "a waveform section was written with no waveform data"; fi
 
 "$bin" convert "$tmp/a.oa.json" --to rekordbox-usb -o "$tmp/stick2" 2> /dev/null || fail "second write"
 diff -r "$tmp/stick1" "$tmp/stick2" > /dev/null || fail "two writes of the same document differ"
@@ -74,9 +85,18 @@ for m in bad: print("FAIL:", m, file=sys.stderr)
 sys.exit(1 if bad else 0)
 PY
 
+# A stick stores only whole seconds, so the read-back document carries no length: the caller
+# supplies it again, as it did the first time.
+python3 - "$tmp/b.oa.json" <<'PY' || fail "set durations on the read-back document"
+import json, sys
+d = json.load(open(sys.argv[1]))
+for t in d["tracks"]:
+    t.setdefault("audio", {})["duration"] = 600.0
+json.dump(d, open(sys.argv[1], "w"))
+PY
 "$bin" convert "$tmp/b.oa.json" --to rekordbox-usb -o "$tmp/stick3" 2> "$tmp/again.log" || fail "write from the read-back document"
 diff -r "$tmp/stick1" "$tmp/stick3" > /dev/null || fail "writing what was read back changed the stick"
-grep -q "^loss: none" "$tmp/again.log" || sed -n '/^loss/,$p' "$tmp/again.log" | grep -v "path_hints" | grep -q "tracks" && fail "round trip of a read-back document reported loss"
+grep -q "^loss: none" "$tmp/again.log" || sed -n '/^loss/,$p' "$tmp/again.log" | grep -v "path_hints\|audio.duration" | grep -q "tracks" && fail "round trip of a read-back document reported loss"
 
 [ "$status" -eq 0 ] && echo "rekordbox-usb smoke OK"
 exit "$status"

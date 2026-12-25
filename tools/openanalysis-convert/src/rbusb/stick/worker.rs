@@ -5,10 +5,9 @@ use std::path::Path;
 
 use super::cues::build_cue_lists;
 use super::paths::device_paths;
-use super::{AudioCache, AudioFacts, StickTrack};
+use super::StickTrack;
 use crate::rbusb::anlz::{write_dat, write_ext, DatContent, ExtContent};
 use crate::rbusb::error::RbError;
-use openanalysis_waveform::{compute_waveforms, decode::decode_file, Waveforms};
 
 /// Per-track output of the parallel worker phase; everything the sequential
 /// PDB-assembly pass needs.
@@ -28,11 +27,10 @@ pub(super) struct WorkerOut {
     pub(super) ext_sha256: String,
 }
 
-/// Copy (if needed), analyze (cache-aware), and write ANLZ for one track.
+/// Copy (if needed) and write ANLZ for one track, from what the caller supplied.
 pub(super) fn export_track(
     root: &Path,
     t: &StickTrack,
-    cache: Option<&AudioCache<'_>>,
     phrase_structure: bool,
     cancelled: &(dyn Fn() -> bool + Sync),
     mut report: impl FnMut(&str),
@@ -55,31 +53,11 @@ pub(super) fn export_track(
         cancelled,
     )?;
 
-    // 2. audio facts: a valid cache entry skips decoding entirely.
-    report("analyze");
+    // 2. the audio's length and rate come from the caller; nothing is decoded here.
+    report("write");
     super::check_cancelled(cancelled)?;
-    let facts: AudioFacts = match cache.and_then(|c| (c.get)(t)) {
-        Some(a) => a,
-        None => {
-            let audio = decode_file(Path::new(&t.source_path))
-                .map_err(|e| RbError::Decode(e.to_string()))?;
-            let a = AudioFacts {
-                sample_rate: audio.sample_rate,
-                duration_secs: audio.duration_secs(),
-                waveforms: compute_waveforms(&audio.samples, audio.sample_rate),
-            };
-            if let Some(c) = cache {
-                (c.put)(t, &a);
-            }
-            a
-        }
-    };
-    super::check_cancelled(cancelled)?;
-    let AudioFacts {
-        sample_rate,
-        duration_secs,
-        waveforms,
-    } = facts;
+    let sample_rate = t.sample_rate;
+    let duration_secs = t.duration_secs;
     let beats = if t.beats.is_empty() {
         t.grid
             .as_ref()
@@ -89,14 +67,6 @@ pub(super) fn export_track(
         t.beats.clone()
     };
     let has_grid = !beats.is_empty();
-    let Waveforms {
-        pwav,
-        pwv2,
-        pwv3,
-        pwv4,
-        pwv5,
-    } = waveforms;
-
     // 3. write ANLZ — at the hash-derived location the player computes from
     // the audio path (it ignores the PDB's analyze_path entirely).
     let anlz_rel_dir = crate::rbusb::anlz::anlz_rel_dir_for(&rel_audio);
@@ -144,8 +114,10 @@ pub(super) fn export_track(
         path: rel_audio.clone(),
         vbr: vec![0u32; 401],
         beats,
-        pwav,
-        pwv2,
+        waveforms: t
+            .waveforms
+            .as_ref()
+            .map(|w| (w.pwav.clone(), w.pwv2.clone())),
         hot_cues: cue_lists.hot,
         memory_cues: cue_lists.memory,
     });
@@ -155,9 +127,10 @@ pub(super) fn export_track(
         .map_err(|e| RbError::Io(format!("write DAT: {e}")))?;
     let ext = write_ext(&ExtContent {
         path: rel_audio.clone(),
-        pwv3,
-        pwv4,
-        pwv5,
+        waveforms: t
+            .waveforms
+            .as_ref()
+            .map(|w| (w.pwv3.clone(), w.pwv4.clone(), w.pwv5.clone())),
         hot_cues: cue_lists.hot_ext,
         memory_cues: cue_lists.memory_ext,
         phrases: pssi_entries,
