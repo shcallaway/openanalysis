@@ -201,7 +201,7 @@ pub(crate) fn year_text(y: &Year) -> Option<String> {
     y.1.clone().or(y.0.map(|v| v.to_string()))
 }
 
-fn parse_date_added(s: &str) -> Option<String> {
+pub(crate) fn parse_date_added(s: &str) -> Option<String> {
     is_full_date(s.get(..10)?).then(|| format!("{}T00:00:00Z", &s[..10]))
 }
 
@@ -363,7 +363,7 @@ impl<'a, 'i> Attrs<'a, 'i> {
     }
 }
 
-fn source(app_version: &Option<String>) -> Source {
+pub(crate) fn source(app_version: &Option<String>) -> Source {
     Source {
         method: "import".into(),
         app: Some("rekordbox".into()),
@@ -386,11 +386,11 @@ fn label(n: Node) -> String {
     }
 }
 
-struct Row {
-    inizio: f64,
-    bpm: f64,
-    meter: Option<u32>,
-    beat: u32,
+pub(crate) struct Row {
+    pub(crate) inizio: f64,
+    pub(crate) bpm: f64,
+    pub(crate) meter: Option<u32>,
+    pub(crate) beat: u32,
 }
 
 struct Marker {
@@ -402,7 +402,7 @@ struct Marker {
 }
 
 /// The grid from `TEMPO` rows, or why there is none.
-fn build_grid(
+pub(crate) fn build_grid(
     rows: &mut Vec<Row>,
     case: HeaderCase,
     rate: u32,

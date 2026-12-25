@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/openanalysis", "tools/openanalysis-cli", "tools/openanalysis-convert", "tools/openanalysis-vectors"]
+members = ["crates/openanalysis", "tools/openanalysis-cli", "tools/openanalysis-convert", "tools/openanalysis-vectors", "tools/openanalysis-waveform"]
 
 [workspace.package]
 version = "1.2.0"

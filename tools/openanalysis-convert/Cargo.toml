@@ -15,10 +15,19 @@ include = ["src/**", "README.md", "LICENSE*"]
 
 [dependencies]
 openanalysis = { path = "../../crates/openanalysis", version = "=1.2.0" }
+openanalysis-waveform = { path = "../openanalysis-waveform", version = "=1.2.0" }
+rayon = "1"
+same-file = "1"
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
 serde_json = { version = "1", features = ["preserve_order"] }
 roxmltree = "0.20"
-uuid = { version = "1", features = ["v7"] }
+uuid = { version = "1", features = ["v4", "v7"] }
 sha2 = "0.10"
 unicode-normalization = "0.1"
 base64 = { version = "0.23.1", features = ["std"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
+
+# `#[cfg(kani)]` marks the proof harnesses (`cargo kani -p openanalysis-convert`).
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
