@@ -3,7 +3,7 @@
 
 usage: measure-analyzer.py XML ANALYZED.oa.json [--trusted FILE] [--baseline DIR] [--out FILE]
 
-XML: the Rekordbox collection export (its TRACK `Name` is the track's file stem).
+XML: the Rekordbox collection export (its TRACK `Location` file stem names the track).
 ANALYZED: a library written by `openanalysis-analyze --library` over the same audio files;
     each track's `path_hints[0]` is `<stem>.<ext>`.
 --trusted: file with one stem per line (tracks he has put in playlists: grids he relies on).
@@ -23,6 +23,7 @@ import statistics
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import unquote
 
 LOSSLESS = {"flac", "wav", "aiff", "aif"}
 TEMPO_EXACT_BPM = 0.1
@@ -128,12 +129,12 @@ class RefTrack:
 
 
 ATTR = re.compile(r'(\w+)="([^"]*)"')
-TRACK = re.compile(r"<TRACK\s([^>]*)>(.*?)</TRACK>", re.DOTALL)
+TRACK = re.compile(r'<TRACK\s((?:[^>"]|"[^"]*")*)>(.*?)</TRACK>', re.DOTALL)
 TEMPO = re.compile(r"<TEMPO\s([^>]*?)/?>")
 
 
 def load_reference(path: Path) -> dict[str, RefTrack]:
-    """Collection tracks by `Name` (the file stem), from the export's COLLECTION section."""
+    """Collection tracks by the file stem of their `Location`, from the export's COLLECTION section."""
     text = path.read_text(encoding="utf-8")
     start = text.index("<COLLECTION")
     end = text.index("</COLLECTION>")
@@ -144,7 +145,8 @@ def load_reference(path: Path) -> dict[str, RefTrack]:
             {k: html.unescape(v) for k, v in ATTR.findall(t)}
             for t in TEMPO.findall(match.group(2))
         ]
-        tracks[attrs.get("Name", "")] = RefTrack(attrs.get("Tonality"), tempos)
+        location = unquote(attrs.get("Location", ""))
+        tracks[Path(location).stem] = RefTrack(attrs.get("Tonality"), tempos)
     return tracks
 
 
