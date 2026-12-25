@@ -420,7 +420,7 @@ fn process(job: &Job, ctx: &Context<'_>) -> (String, FileReport, Option<Track>) 
         .as_ref()
         .map(|t| t.id.clone())
         .unwrap_or_else(|| doc::mint_id(&job.rel, &identity));
-    let hint = library_mode.then(|| job.rel.as_str());
+    let hint = library_mode.then_some(job.rel.as_str());
     let track = doc::build_track(id, identity, &measured, old.as_ref(), hint);
 
     if library_mode {
