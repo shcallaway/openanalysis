@@ -144,7 +144,9 @@ pub fn run(batch: &Batch) -> Result<Outcome, String> {
 
     let total = jobs.len();
     let done = AtomicUsize::new(0);
-    let (heavy, normal): (Vec<&Job>, Vec<&Job>) = jobs.iter().partition(|j| !j.unsupported && is_heavy(&j.abs));
+    let (heavy, normal): (Vec<&Job>, Vec<&Job>) = jobs
+        .iter()
+        .partition(|j| !j.unsupported && is_heavy(&j.abs));
     let ctx = Context {
         batch,
         existing: &existing,

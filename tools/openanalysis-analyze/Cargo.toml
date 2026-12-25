@@ -21,7 +21,7 @@ name = "openanalysis-analyze"
 path = "src/main.rs"
 
 [dependencies]
-openanalysis = { path = "../../crates/openanalysis", version = "=2.0.0" }
+openanalysis = { path = "../../crates/openanalysis", version = "=3.0.0" }
 symphonia = { version = "0.5", features = ["mp3", "flac", "wav", "isomp4", "aac", "alac", "aiff"] }
 realfft = "3"
 rusty-chromaprint = "0.3"

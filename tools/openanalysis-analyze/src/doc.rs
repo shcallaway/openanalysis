@@ -24,12 +24,11 @@ pub const EXT_KEY: &str = "com.sherwoodcallaway.openanalysis-analyze";
 
 /// Who the analyzer is, for `source`: `at` is the timestamp of the change.
 fn source(at: &str) -> Source {
-    Source {
-        method: "analyzer".into(),
-        app: Some(APP.into()),
-        app_version: Some(VERSION.into()),
-        at: Some(at.into()),
-    }
+    let mut s = Source::new("analyzer".into());
+    s.app = Some(APP.into());
+    s.app_version = Some(VERSION.into());
+    s.at = Some(at.into());
+    s
 }
 
 /// Is this block ours (written by this program, any version)?
@@ -39,25 +38,16 @@ fn is_ours(source: Option<&Source>) -> bool {
 
 /// The `generator` of a document this program writes.
 pub fn generator() -> Generator {
-    Generator {
-        name: APP.into(),
-        version: Some(VERSION.into()),
-    }
+    let mut g = Generator::new(APP.into());
+    g.version = Some(VERSION.into());
+    g
 }
 
 /// An empty document with this program as its generator.
 pub fn new_document(tracks: Vec<Track>) -> Document {
-    Document {
-        schema: None,
-        format: "openanalysis".into(),
-        version: "1.0".into(),
-        generator: Some(generator()),
-        created: None,
-        tags: None,
-        tracks,
-        collections: None,
-        ext: None,
-    }
+    let mut document = Document::new("openanalysis".into(), "1.0".into(), tracks);
+    document.generator = Some(generator());
+    document
 }
 
 /// Timestamp for a change: `SOURCE_DATE_EPOCH` when set (reproducible runs), else the clock.
@@ -104,15 +94,11 @@ pub fn identity_of(path: &Path) -> std::io::Result<Identity> {
         Ok(h) => (Some(h), None),
         Err(_) => (None, Some(file_sha256(path)?)),
     };
-    Ok(Identity {
-        audio_sha256: audio,
-        file_sha256: file,
-        size_bytes: Some(size),
-        chromaprint: None,
-        isrc: None,
-        musicbrainz_recording_id: None,
-        path_hints: None,
-    })
+    let mut identity = Identity::default();
+    identity.audio_sha256 = audio;
+    identity.file_sha256 = file;
+    identity.size_bytes = Some(size);
+    Ok(identity)
 }
 
 fn file_sha256(path: &Path) -> std::io::Result<String> {
@@ -177,46 +163,47 @@ struct Fresh {
 }
 
 fn fresh(measured: &FileAnalysis, at: &str) -> Fresh {
+    let mut audio = Audio::new("gapless-v1".into());
+    audio.container = Some(measured.container.into());
+    audio.sample_rate = Some(measured.sample_rate);
+    audio.channels = Some(measured.channels);
+    audio.duration = Some(measured.duration);
+    let grid = measured.grid.map(|g| {
+        let mut marker = GridMarker::new(g.first_downbeat);
+        marker.bpm = Some(g.bpm);
+        let mut grid = Grid::new(vec![marker]);
+        grid.beats_per_bar = Some(g.beats_per_bar);
+        grid.locked = Some(false);
+        grid.source = Some(source(at));
+        grid
+    });
+    let tempo = measured.tempo.map(|bpm| {
+        let mut t = Tempo::new(bpm);
+        t.source = Some(source(at));
+        t
+    });
+    let key = measured.key.as_ref().map(|k| {
+        let mut key = Key::new(k.name.clone());
+        key.source = Some(source(at));
+        key
+    });
+    let mut waveform = Waveform::new(
+        waveform::BINS as u32,
+        vec!["low".into(), "mid".into(), "high".into()],
+        "base64-u8".into(),
+        STANDARD.encode(&measured.waveform),
+    );
+    waveform.source = Some(source(at));
     Fresh {
-        audio: Audio {
-            container: Some(measured.container.into()),
-            sample_rate: Some(measured.sample_rate),
-            channels: Some(measured.channels),
-            duration: Some(measured.duration),
-            timeline: "gapless-v1".into(),
-        },
-        grid: measured.grid.map(|g| Grid {
-            markers: vec![GridMarker {
-                time: g.first_downbeat,
-                beats_to_next: None,
-                bpm: Some(g.bpm),
-                bar_beat: None,
-                beats_per_bar: None,
-            }],
-            beats_per_bar: Some(g.beats_per_bar),
-            locked: Some(false),
-            source: Some(source(at)),
-        }),
-        tempo: measured.tempo.map(|bpm| Tempo {
-            bpm,
-            source: Some(source(at)),
-        }),
-        key: measured.key.as_ref().map(|k| Key {
-            value: k.name.clone(),
-            source: Some(source(at)),
-        }),
-        waveform: Waveform {
-            bins: waveform::BINS as u32,
-            bands: vec!["low".into(), "mid".into(), "high".into()],
-            encoding: "base64-u8".into(),
-            data: STANDARD.encode(&measured.waveform),
-            source: Some(source(at)),
-        },
-        chromaprint: measured.chromaprint.as_ref().map(|c| Chromaprint {
-            version: c.version,
-            fingerprint: c.fingerprint.clone(),
-            duration: c.duration,
-        }),
+        audio,
+        grid,
+        tempo,
+        key,
+        waveform,
+        chromaprint: measured
+            .chromaprint
+            .as_ref()
+            .map(|c| Chromaprint::new(c.version, c.fingerprint.clone(), c.duration)),
     }
 }
 
@@ -254,24 +241,7 @@ pub fn build_track(
     let new = fresh(measured, &at);
     let mut track = match old {
         Some(o) => o.clone(),
-        None => Track {
-            id,
-            updated: None,
-            identity: Identity {
-                audio_sha256: None,
-                file_sha256: None,
-                size_bytes: None,
-                chromaprint: None,
-                isrc: None,
-                musicbrainz_recording_id: None,
-                path_hints: None,
-            },
-            audio: None,
-            metadata: None,
-            analysis: None,
-            cues: None,
-            ext: None,
-        },
+        None => Track::new(id, Identity::default()),
     };
 
     // Identity: refresh the hashes and size; keep what other tools put there.
@@ -291,13 +261,9 @@ pub fn build_track(
     }
 
     // Audio: fill what is missing; another tool's values stay.
-    let audio = track.audio.get_or_insert(Audio {
-        container: None,
-        sample_rate: None,
-        channels: None,
-        duration: None,
-        timeline: "gapless-v1".into(),
-    });
+    let audio = track
+        .audio
+        .get_or_insert_with(|| Audio::new("gapless-v1".into()));
     audio.container = audio.container.take().or(new.audio.container);
     audio.sample_rate = audio.sample_rate.take().or(new.audio.sample_rate);
     audio.channels = audio.channels.take().or(new.audio.channels);
