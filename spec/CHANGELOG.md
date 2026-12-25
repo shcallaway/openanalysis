@@ -2,6 +2,17 @@
 
 All notable changes to the specification. Format: [Keep a Changelog](https://keepachangelog.com/), versioning: see `VERSIONING.md`.
 
+## 1.1.0 (draft, proposed)
+
+Not released. Proposal and rationale: `spec/proposals/waveform-detail.md`.
+
+### Added
+
+- **Detail waveform, `analysis.waveform_detail` (section 10a):** 150 points per second, four bands (`all`, `low`, `mid`, `high`), each the peak absolute amplitude on a linear byte scale, stored as `points × 4` raw bytes in a separate file next to the document. The track carries the file's relative `path`, its `sha256`, and the `audio_sha256` it was made from, so a stale or swapped file is detected. Optional; 1.0 readers ignore it.
+- **Validation rules 12-14** (section 15): version, point count, path form and identity are errors; a stale `audio_sha256` and a missing or mismatched file are warnings.
+- Schema `$id`s move to `https://openanalysis.dev/schema/1.1/`. Every 1.0 document stays valid.
+- Vector `vectors/click-44k.flac.oa.json` + `.oa.waveform`.
+
 ## 1.0.0
 
 ### Pre-release review (Dec 23 2026)

@@ -51,22 +51,25 @@ class Source(NamedTuple):
     n: int
 
 
-def write_source(path: Path, rate: int) -> Source:
+def click_pcm(rate: int) -> list[int]:
+    """The 16-bit samples of the click source (identical on both channels)."""
     n = round(DURATION_S * rate)
     pcm = [0.0] * n
-    clicks = [round(t * rate) for t in CLICK_SECONDS]
-    for c in clicks:
+    for c in (round(t * rate) for t in CLICK_SECONDS):
         for k in range(-(BURST // 2), BURST // 2 + 1):
             w = 0.5 * (1 + math.cos(math.pi * k / (BURST // 2 + 1)))
             pcm[c + k] += 0.8 * w * math.sin(2 * math.pi * 2000 * k / rate)
+    return [round(v * 32767) for v in pcm]
+
+
+def write_source(path: Path, rate: int) -> Source:
+    pcm = click_pcm(rate)
     with wave.open(str(path), "wb") as f:
         f.setnchannels(STEREO)
         f.setsampwidth(2)
         f.setframerate(rate)
-        f.writeframes(
-            b"".join(struct.pack("<hh", s := round(v * 32767), s) for v in pcm)
-        )
-    return Source(rate, clicks, n)
+        f.writeframes(b"".join(struct.pack("<hh", s, s) for s in pcm))
+    return Source(rate, [round(t * rate) for t in CLICK_SECONDS], len(pcm))
 
 
 def run(*cmd: str | Path) -> None:

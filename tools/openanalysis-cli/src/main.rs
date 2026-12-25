@@ -3,7 +3,7 @@
 //! `convert` from the ecosystem tools (`tools/openanalysis-convert`).
 
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
-use openanalysis::{validate_bytes, Layout};
+use openanalysis::{validate_bytes, validate_file, Layout};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -156,15 +156,21 @@ fn main() -> ExitCode {
     };
     let mut failed = 0usize;
     for path in &files {
-        let bytes = match read(path) {
-            Ok(t) => t,
+        // A file on disk is validated together with the files it points at (detail
+        // waveforms); standard input has no directory to resolve them against.
+        let report = if path == "-" {
+            read(path).map(|bytes| validate_bytes(&bytes, layout.into()))
+        } else {
+            validate_file(std::path::Path::new(path), layout.into())
+        };
+        let report = match report {
+            Ok(r) => r,
             Err(e) => {
                 println!("FAIL {path}\n  cannot read file: {e}");
                 failed += 1;
                 continue;
             }
         };
-        let report = validate_bytes(&bytes, layout.into());
         if report.is_valid() {
             if !quiet {
                 println!("OK   {path}");

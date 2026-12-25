@@ -1,0 +1,46 @@
+{
+  "format": "openanalysis",
+  "version": "1.1",
+  "generator": {
+    "name": "openanalysis vectors"
+  },
+  "tracks": [
+    {
+      "id": "019b4c6e-2f00-7a10-8c3e-5b1d2e7f9a02",
+      "identity": {
+        "audio_sha256": "ba5d2df5b82b98adcc9a9895fadf35f499d32be90662523a1621d918f674cac6",
+        "size_bytes": 11263
+      },
+      "audio": {
+        "container": "flac",
+        "sample_rate": 44100,
+        "channels": 2,
+        "duration": 2.0,
+        "timeline": "gapless-v1"
+      },
+      "metadata": {
+        "title": "Clicks"
+      },
+      "analysis": {
+        "waveform_detail": {
+          "rate": 150,
+          "points": 300,
+          "bands": [
+            "all",
+            "low",
+            "mid",
+            "high"
+          ],
+          "encoding": "u8",
+          "path": "click-44k.flac.oa.waveform",
+          "sha256": "eeef40bbb2a278244dbd4d3d02ad6322ee4413392fd5b532edc81d3f5e095f97",
+          "audio_sha256": "ba5d2df5b82b98adcc9a9895fadf35f499d32be90662523a1621d918f674cac6",
+          "source": {
+            "method": "analyzer",
+            "app": "openanalysis vectors"
+          }
+        }
+      }
+    }
+  ]
+}

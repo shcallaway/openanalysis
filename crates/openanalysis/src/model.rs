@@ -171,6 +171,8 @@ pub struct Analysis {
     pub phrases: Option<Phrases>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub waveform: Option<Waveform>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waveform_detail: Option<WaveformDetail>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -239,6 +241,22 @@ pub struct Waveform {
     pub bands: Vec<String>,
     pub encoding: String,
     pub data: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<Source>,
+}
+
+/// A detail waveform (spec section 10a, added in 1.1): `points` x 4 bytes
+/// (`all`, `low`, `mid`, `high` per point) in the file at `path`, which is relative to the
+/// document's directory.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WaveformDetail {
+    pub rate: u32,
+    pub points: u64,
+    pub bands: Vec<String>,
+    pub encoding: String,
+    pub path: String,
+    pub sha256: String,
+    pub audio_sha256: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<Source>,
 }

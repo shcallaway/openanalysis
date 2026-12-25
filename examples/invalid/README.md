@@ -1,6 +1,6 @@
 # Invalid examples
 
-Every file here MUST fail `openanalysis validate`. Each is the `Drop.mp3.oa.json` example with one deliberate defect.
+Every file here MUST fail `openanalysis validate`. Each is the `Drop.mp3.oa.json` example with one deliberate defect, except the two `waveform-detail-*` files, which are the `vectors/click-44k.flac.oa.json` vector with one.
 
 | File | Why it is invalid |
 | --- | --- |
@@ -23,3 +23,5 @@ Every file here MUST fail `openanalysis validate`. Each is the `Drop.mp3.oa.json
 | `track-number-over-total.oa.json` | track_number must not exceed track_total (semantic) |
 | `year-differs-from-release-date.oa.json` | year must equal the year of release_date (semantic) |
 | `tempo-out-of-range.oa.json` | analysis.tempo.bpm must be between 20 and 999 (schema) |
+| `waveform-detail-points-mismatch.oa.json` | waveform_detail.points must be ceil(duration x rate) (semantic) |
+| `waveform-detail-version-1-0.oa.json` | waveform_detail needs a 1.1 document (semantic) |

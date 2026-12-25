@@ -36,6 +36,10 @@ jobs:
         run: cargo build --workspace
       - name: Smoke run over examples
         run: scripts/smoke.sh
+      - name: Vector sidecars validate (incl. the detail waveform file)
+        run: |
+          out=$(target/debug/openanalysis validate vectors/*.oa.json); echo "$out"
+          if grep -q 'warning:' <<<"$out"; then echo "vector sidecars must validate without warnings" >&2; exit 1; fi
       - name: Timing vectors (symphonia vs expected.json)
         run: cargo run -q -p openanalysis-vectors -- check vectors
       - name: Convert round trip (Rekordbox XML fixture)

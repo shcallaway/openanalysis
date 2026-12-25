@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://openanalysis.dev/schema/1.0/document.schema.json",
+  "$id": "https://openanalysis.dev/schema/1.1/document.schema.json",
   "title": "openanalysis document",
   "description": "An openanalysis document: one or more tracks plus optional collections. Sidecar and library layouts share this schema; see track.schema.json and library.schema.json for the layout constraints.",
   "type": "object",
@@ -556,6 +556,57 @@
         }
       }
     },
+    "waveformDetail": {
+      "type": "object",
+      "description": "Detail waveform stored in a separate binary file (spec section 10a). Added in 1.1.",
+      "required": [
+        "rate",
+        "points",
+        "bands",
+        "encoding",
+        "path",
+        "sha256",
+        "audio_sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "rate": {
+          "const": 150,
+          "description": "Points per second of audio."
+        },
+        "points": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "bands": {
+          "const": [
+            "all",
+            "low",
+            "mid",
+            "high"
+          ]
+        },
+        "encoding": {
+          "const": "u8"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Relative path of the waveform file, '/'-separated, resolved against the directory of the document."
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256",
+          "description": "SHA-256 of the waveform file."
+        },
+        "audio_sha256": {
+          "$ref": "#/$defs/sha256",
+          "description": "The audio_sha256 of the audio the waveform was made from."
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      }
+    },
     "analysis": {
       "type": "object",
       "additionalProperties": false,
@@ -577,6 +628,9 @@
         },
         "waveform": {
           "$ref": "#/$defs/waveform"
+        },
+        "waveform_detail": {
+          "$ref": "#/$defs/waveformDetail"
         }
       }
     },
