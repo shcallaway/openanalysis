@@ -1020,6 +1020,17 @@ fn novelty_curve(samples: &[f32]) -> Option<Vec<f32>> {
 /// curve. Like any detector's number it can be a musical multiple or fraction of the
 /// felt tempo; [`detect_grid`] unfolds and refines it. This replaces the external BPM
 /// detector Hypnosis used (GPL): the output depends on the audio only.
+/// Where dance music mostly sits, and how far (in octaves) a tempo may stray before the hint
+/// prefers a neighbouring octave. Autocorrelation alone cannot tell 85 from 170 BPM; measured on
+/// his library (`QUALITY.md`), this prior picks the octave Rekordbox picks far more often.
+const HINT_PRIOR_CENTER_BPM: f64 = 150.0;
+const HINT_PRIOR_SIGMA_OCTAVES: f64 = 0.45;
+
+fn hint_prior(bpm: f64) -> f64 {
+    let octaves = (bpm / HINT_PRIOR_CENTER_BPM).log2() / HINT_PRIOR_SIGMA_OCTAVES;
+    (-0.5 * octaves * octaves).exp()
+}
+
 pub fn estimate_tempo_hint(samples: &[f32], sample_rate: u32) -> Option<f64> {
     if samples.is_empty() || sample_rate == 0 {
         return None;
@@ -1034,6 +1045,7 @@ pub fn estimate_tempo_hint(samples: &[f32], sample_rate: u32) -> Option<f64> {
             .map(|k| norm_autocorr(&novelty, (lag * f64::from(k)).round() as usize))
             .sum::<f64>()
             / 4.0;
+        let score = score * hint_prior(bpm);
         if score > best.1 {
             best = (bpm, score);
         }
