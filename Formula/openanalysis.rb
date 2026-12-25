@@ -1,7 +1,7 @@
 class Openanalysis < Formula
   desc "Validator and converters for OpenAnalysis, an open format for DJ prep data"
   homepage "https://github.com/shcallaway/openanalysis"
-  version "1.3.0"
+  version "2.0.0"
   license "Apache-2.0"
 
   base = "https://github.com/shcallaway/openanalysis/releases/download/v#{version}/openanalysis-v#{version}"
@@ -9,22 +9,22 @@ class Openanalysis < Formula
   on_macos do
     on_arm do
       url "#{base}-aarch64-apple-darwin.tar.gz"
-      sha256 "f2eb28d66939885076c28bc60412a52d372e202e7cd9b83decc3abc2bbf921dd"
+      sha256 "8feaf46cbd324d8cdc53021ec18a24b06ec39752fc01b4c7f0c470440c82a11c"
     end
     on_intel do
       url "#{base}-x86_64-apple-darwin.tar.gz"
-      sha256 "8aa413583438740bd500c447bfb3562f0fab6e760b5aaa49e0a8da384b4c95e2"
+      sha256 "bf8555b8cfebdd14f9ec11a989586f150a3162a56761c8a0e6e43d46a62e4d70"
     end
   end
 
   on_linux do
     on_arm do
       url "#{base}-aarch64-unknown-linux-musl.tar.gz"
-      sha256 "6fc27ab9381931e8927cf2fceb0b0440f9478c7b261caf2372a170e96c17b1c3"
+      sha256 "c67c71796d9c63633d67579ac5fc4e46ef7057dcef4b51a0de4fcf89c44da4d6"
     end
     on_intel do
       url "#{base}-x86_64-unknown-linux-musl.tar.gz"
-      sha256 "bf58aacdb2ad9a73c1d9a0a8d51354424e5e78a2729f8f4536e3fb8f970a49b3"
+      sha256 "f72d6b74df069b2a4209e0d215d64c9e4892c6d7257df26ce24bb7a81b355a29"
     end
   end
 
