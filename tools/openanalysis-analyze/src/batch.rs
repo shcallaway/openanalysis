@@ -18,6 +18,10 @@ use std::sync::Mutex;
 const AUDIO_EXTENSIONS: [&str; 10] = [
     "mp3", "flac", "wav", "wave", "aif", "aiff", "aifc", "m4a", "mp4", "m4b",
 ];
+/// Audio types this program cannot decode: listed as skipped, never an error.
+const UNSUPPORTED_AUDIO: [&str; 9] = [
+    "ogg", "oga", "opus", "wma", "aac", "ape", "wv", "mpc", "m4p",
+];
 /// Files longer than this run one at a time (a full-track mono decode is about 10 MB per
 /// audio minute).
 const HEAVY_SECONDS: f64 = 30.0 * 60.0;
@@ -75,6 +79,8 @@ impl Outcome {
 struct Job {
     rel: String,
     abs: PathBuf,
+    /// Not decodable here: reported as skipped, never opened.
+    unsupported: bool,
 }
 
 /// Run the batch.
@@ -138,7 +144,7 @@ pub fn run(batch: &Batch) -> Result<Outcome, String> {
 
     let total = jobs.len();
     let done = AtomicUsize::new(0);
-    let (heavy, normal): (Vec<&Job>, Vec<&Job>) = jobs.iter().partition(|j| is_heavy(&j.abs));
+    let (heavy, normal): (Vec<&Job>, Vec<&Job>) = jobs.iter().partition(|j| !j.unsupported && is_heavy(&j.abs));
     let ctx = Context {
         batch,
         existing: &existing,
@@ -269,6 +275,7 @@ fn discover(input: &Path) -> Result<(PathBuf, Vec<Job>), String> {
             vec![Job {
                 rel: name,
                 abs: input.to_path_buf(),
+                unsupported: false,
             }],
         ));
     }
@@ -289,12 +296,16 @@ fn discover(input: &Path) -> Result<(PathBuf, Vec<Job>), String> {
             let path = entry.path();
             if kind.is_dir() {
                 stack.push(path);
-            } else if kind.is_file()
-                && path
+            } else if kind.is_file() {
+                let ext = path
                     .extension()
                     .and_then(|e| e.to_str())
-                    .is_some_and(|e| AUDIO_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
-            {
+                    .map(str::to_ascii_lowercase)
+                    .unwrap_or_default();
+                let unsupported = UNSUPPORTED_AUDIO.contains(&ext.as_str());
+                if !unsupported && !AUDIO_EXTENSIONS.contains(&ext.as_str()) {
+                    continue;
+                }
                 let rel = path
                     .strip_prefix(input)
                     .unwrap_or(&path)
@@ -302,7 +313,11 @@ fn discover(input: &Path) -> Result<(PathBuf, Vec<Job>), String> {
                     .map(|c| c.as_os_str().to_string_lossy().into_owned())
                     .collect::<Vec<_>>()
                     .join("/");
-                jobs.push(Job { rel, abs: path });
+                jobs.push(Job {
+                    rel,
+                    abs: path,
+                    unsupported,
+                });
             }
         }
     }
@@ -347,6 +362,13 @@ fn report(job: &Job, status: Status, reason: Option<String>) -> FileReport {
 
 fn process(job: &Job, ctx: &Context<'_>) -> (String, FileReport, Option<Track>) {
     let rel = job.rel.clone();
+    if job.unsupported {
+        return (
+            rel,
+            report(job, Status::Skipped, Some("unsupported type".into())),
+            None,
+        );
+    }
     let library_mode = ctx.batch.library.is_some();
     let done = |status, reason, track| (rel.clone(), report(job, status, reason), track);
 
