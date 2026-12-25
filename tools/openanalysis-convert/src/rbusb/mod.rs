@@ -8,9 +8,10 @@
 //! can be overwritten): every audio file is copied under `Contents/`, the library goes to
 //! `PIONEER/rekordbox/export.pdb` (plus the canonical `exportExt.pdb`), and every track gets
 //! its ANLZ files under `PIONEER/USBANLZ/`. Translation only: the beat grid, cues and loops
-//! are written as the document holds them, and nothing is detected. The waveforms the deck
-//! shows are the one thing computed from the audio, by `openanalysis-waveform`. The output
-//! is deterministic: the same document and audio give byte-identical files.
+//! are written as the document holds them, and nothing is detected and no audio is decoded.
+//! Waveform sections are written only when the caller supplies them (see
+//! [`stick::StickTrack::waveforms`]); the converter has none, so a stick it writes has no
+//! waveforms and the loss report says so. The output is deterministic: the same document and audio give byte-identical files.
 //!
 //! **Read** (`--from rekordbox-usb <dir>`) turns a stick, whether made by this adapter or by
 //! Rekordbox, into a document: metadata, key, tempo, beat grids, hot and memory cues, loops,
@@ -161,9 +162,16 @@ fn prepare(
         .and_then(|a| a.sample_rate)
         .or(info.sample_rate)
         .unwrap_or(44100);
+    let duration_secs = t.audio.as_ref().and_then(|a| a.duration).ok_or_else(|| {
+        skip("no audio.duration in the document: the writer decodes no audio to measure it".into())
+    })?;
     let offset_secs = f64::from(offset_samples(info.case)) / f64::from(rate);
     let md = t.metadata.clone().unwrap_or_default();
     let an = t.analysis.as_ref();
+    approx.push(Note {
+        what: what.clone(),
+        why: "no waveform data supplied: written without waveforms, the deck shows none".into(),
+    });
     let mut note = |why: &str| {
         approx.push(Note {
             what: what.clone(),
@@ -270,6 +278,9 @@ fn prepare(
             beats: Vec::new(),
             offset_secs,
             phrases,
+            duration_secs,
+            sample_rate: rate,
+            waveforms: None,
         },
         info,
     ))

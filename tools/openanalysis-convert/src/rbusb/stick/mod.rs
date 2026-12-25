@@ -1,4 +1,4 @@
-//! Full-stick orchestration: copy audio, compute waveforms, write ANLZ files and
+//! Full-stick orchestration: copy audio, write ANLZ files and
 //! export.pdb into a device root.
 //!
 //! This is the engine behind the `rekordbox-usb` adapter and behind apps that export to a
@@ -27,7 +27,6 @@ pub use paths::{dedupe_anlz_dirs, device_audio_path, sanitize_component, sanitiz
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use openanalysis_waveform::Waveforms;
 use rayon::prelude::*;
 
 use crate::rbusb::anlz::Beat;
@@ -56,7 +55,7 @@ pub struct StickTrack {
     pub date_added: Option<String>,
     pub bpm: Option<f64>,
     pub bitrate_kbps: Option<u32>,
-    /// Content hash of the audio, a key a caller can use for its own waveform cache.
+    /// Content hash of the audio, an identity a caller can key its own data on.
     pub audio_sha256: Option<String>,
     /// Cue points and loops, on Rekordbox's clock.
     pub cues: Vec<StickCue>,
@@ -75,6 +74,13 @@ pub struct StickTrack {
     pub offset_secs: f64,
     /// Phrase sections (written only when [`StickSpec::phrase_structure`] is set).
     pub phrases: Vec<StickPhrase>,
+    /// Length of the audio in seconds, supplied by the caller (the writer decodes nothing).
+    pub duration_secs: f64,
+    /// Sample rate of the audio in Hz, supplied by the caller.
+    pub sample_rate: u32,
+    /// Waveform sections the caller already holds. `None` writes the track without
+    /// waveform sections (the deck shows none).
+    pub waveforms: Option<Waveforms>,
 }
 
 /// Where a phrase section starts.
@@ -136,21 +142,21 @@ pub struct StickCue {
     pub color: Option<String>,
 }
 
-/// What the writer needs from the audio, besides the file itself.
-#[derive(Debug, Clone, PartialEq)]
-pub struct AudioFacts {
-    pub sample_rate: u32,
-    pub duration_secs: f64,
-    pub waveforms: Waveforms,
-}
-
-/// Caller-provided cache for [`AudioFacts`]: decoding and waveform computation are the
-/// slow part of a stick export. `get` returns a cached entry that is still valid for the
-/// track (the caller owns validity, typically keyed on `audio_sha256`); `put` stores a
-/// fresh one. Hooks are called from worker threads.
-pub struct AudioCache<'a> {
-    pub get: &'a (dyn Fn(&StickTrack) -> Option<AudioFacts> + Sync),
-    pub put: &'a (dyn Fn(&StickTrack, &AudioFacts) + Sync),
+/// Pioneer waveform sections exactly as they are written into the ANLZ files. The caller
+/// computes them (this crate decodes no audio and computes no analysis); the writer only
+/// frames them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Waveforms {
+    /// 400 columns: height (0-31, low 5 bits) | whiteness (0-7) << 5.
+    pub pwav: Vec<u8>,
+    /// 100 columns: height 0-15 (low nibble).
+    pub pwv2: Vec<u8>,
+    /// 150 columns/sec: same packing as PWAV.
+    pub pwv3: Vec<u8>,
+    /// 1200 columns x 6 bytes: whiteness x2 + 4 band energies.
+    pub pwv4: Vec<u8>,
+    /// 150 columns/sec x 2 bytes: RGB333 + height.
+    pub pwv5: Vec<u8>,
 }
 
 #[derive(Debug, Clone)]
@@ -208,32 +214,22 @@ pub struct StickManifest {
     pub errors: Vec<StickError>,
 }
 
-/// Export everything to the device. Progress is reported per track phase.
+/// Export everything to the device. Progress is reported per track phase. Per-track work
+/// (copy, ANLZ write) runs in parallel across CPU cores; PDB assembly stays sequential in
+/// track order so IDs and interned lookup rows are deterministic.
 pub fn export_stick(
     spec: &StickSpec,
     on_progress: impl FnMut(Progress),
 ) -> Result<StickManifest, RbError> {
-    export_stick_with_cache(spec, None, on_progress)
-}
-
-/// [`export_stick`] with an optional audio cache. Per-track work (copy, decode, waveforms,
-/// ANLZ write) runs in parallel across CPU cores; PDB assembly stays sequential in track
-/// order so IDs and interned lookup rows are deterministic.
-pub fn export_stick_with_cache(
-    spec: &StickSpec,
-    cache: Option<AudioCache<'_>>,
-    on_progress: impl FnMut(Progress),
-) -> Result<StickManifest, RbError> {
-    export_stick_with_cache_cancellable(spec, cache, &|| false, on_progress)
+    export_stick_cancellable(spec, &|| false, on_progress)
 }
 
 /// Cancellation is checked before destructive work, within streamed audio IO,
 /// between worker phases, and before database/seal publication. The old device
 /// library is not rolled back once rebuilding has started; interrupted output
 /// is deliberately left unsealed and must be retried before ejecting.
-pub fn export_stick_with_cache_cancellable(
+pub fn export_stick_cancellable(
     spec: &StickSpec,
-    cache: Option<AudioCache<'_>>,
     cancelled: &(dyn Fn() -> bool + Sync),
     mut on_progress: impl FnMut(Progress),
 ) -> Result<StickManifest, RbError> {
@@ -289,26 +285,19 @@ pub fn export_stick_with_cache_cancellable(
     let (tx, rx) = std::sync::mpsc::channel::<Progress>();
     let results: Vec<Result<WorkerOut, RbError>> = std::thread::scope(|s| {
         let completed = &completed;
-        let cache = cache.as_ref();
         let handle = s.spawn(move || {
             tracks
                 .par_iter()
                 .map_with(tx, |tx, t| {
-                    let out = worker::export_track(
-                        root,
-                        t,
-                        cache,
-                        spec.phrase_structure,
-                        cancelled,
-                        |phase| {
+                    let out =
+                        worker::export_track(root, t, spec.phrase_structure, cancelled, |phase| {
                             let _ = tx.send(Progress {
                                 total,
                                 done: completed.load(Ordering::Relaxed),
                                 current: Some(t.filename.clone()),
                                 phase: phase.into(),
                             });
-                        },
-                    );
+                        });
                     completed.fetch_add(1, Ordering::Relaxed);
                     out
                 })

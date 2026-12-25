@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.3.0 — 2026-12-25
+## v1.3.0 — 2026-12-25 (yanked: openanalysis-waveform; use 2.0.0)
 
 - **Rekordbox USB adapter:** `openanalysis convert --to rekordbox-usb <dir>` writes an OpenAnalysis document and its audio as the `PIONEER/` layout a CDJ or XDJ reads (`export.pdb`, `exportExt.pdb`, `ANLZ0000.DAT/.EXT` per track, playlists and folders, copied audio), and `--from rekordbox-usb <dir>` reads a stick, made by this adapter or by Rekordbox, back into a document (metadata, key, tempo, beat grids, hot and memory cues, loops, phrases, playlists). The writer only writes to a new or empty folder, never touches the source audio, and is deterministic. The code moved here from Hypnosis's `rbexport`, so Hypnosis now depends on the published crates. Translation only: nothing is detected. Phrases are written as PSSI sections (unverified on hardware). Timing offsets are the Rekordbox XML ones (unmeasured).
 - **New crate `openanalysis-waveform`** (published, same version): audio decoding and the five Pioneer waveform variants, called by the USB adapter. An ecosystem tool, not part of the protocol or the reference library.
@@ -8,6 +8,12 @@
 - No change to the specification.
 
 ## Unreleased
+
+## v2.0.0 — 2026-12-25
+
+- **Removed `openanalysis-waveform`** (1.3.0 is yanked on crates.io). Analysis, including audio decoding and waveform computation, is out of scope for now; see ARCHITECTURE.md.
+- **Breaking, `openanalysis-convert`:** the Rekordbox USB stick writer decodes and computes nothing. `AudioFacts`, `AudioCache` and the `export_stick_with_cache*` functions are gone; `StickTrack` gains `duration_secs`, `sample_rate` and `waveforms: Option<Waveforms>`, and `Waveforms` is plain data (the five Pioneer sections as bytes the caller computed). With `None`, the stick is written without waveform sections. `openanalysis convert --to rekordbox-usb` has no waveform data, so it writes none and lists every such track in the loss report; it also needs `audio.duration` in the document (the Rekordbox XML adapter records none, so a track without one is skipped and listed, since measuring it would mean decoding the audio); the stick reader does not set it either.
+- `scripts/check-layers.sh` fails if a workspace crate depends on an audio decoder.
 
 ## v1.2.0 — 2026-12-24
 
