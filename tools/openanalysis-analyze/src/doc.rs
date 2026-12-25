@@ -148,8 +148,22 @@ pub fn stamped_version(track: &Track) -> Option<&str> {
 }
 
 /// A track the analyzer has nothing to do for: same audio, analysed by this version.
-pub fn is_current(track: &Track, identity: &Identity) -> bool {
-    same_audio(&track.identity, identity) && stamped_version(track) == Some(VERSION)
+///
+/// With `key` wanted, a track whose key was never looked for (no `key` stamp) is not current.
+pub fn is_current(track: &Track, identity: &Identity, key: bool) -> bool {
+    same_audio(&track.identity, identity)
+        && stamped_version(track) == Some(VERSION)
+        && (!key || key_stamped(track))
+}
+
+fn key_stamped(track: &Track) -> bool {
+    track
+        .ext
+        .as_ref()
+        .and_then(|e| e.get(EXT_KEY))
+        .and_then(|v| v.get("key"))
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
 }
 
 /// Build the blocks the analyzer writes for `measured`.
@@ -297,10 +311,11 @@ pub fn build_track(
         analysis.tempo = None;
     }
     // Key.
-    if old_analysis
-        .key
-        .as_ref()
-        .is_none_or(|k| is_ours(k.source.as_ref()))
+    if measured.key_measured
+        && old_analysis
+            .key
+            .as_ref()
+            .is_none_or(|k| is_ours(k.source.as_ref()))
     {
         analysis.key = match (old_analysis.key.as_ref(), new.key) {
             (Some(o), Some(n)) if values_equal(o, &n) => Some(o.clone()),
@@ -322,7 +337,13 @@ pub fn build_track(
 
     // The version stamp.
     let ext = track.ext.get_or_insert_with(Map::new);
-    ext.insert(EXT_KEY.into(), json!({ "version": VERSION }));
+    let key_looked = measured.key_measured || old.is_some_and(key_stamped);
+    let stamp = if key_looked {
+        json!({ "version": VERSION, "key": true })
+    } else {
+        json!({ "version": VERSION })
+    };
+    ext.insert(EXT_KEY.into(), stamp);
 
     // `updated` moves only when something in the track changed.
     let changed = match old {

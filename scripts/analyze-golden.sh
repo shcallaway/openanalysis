@@ -13,7 +13,7 @@ mkdir "$work/in"
 cp vectors/click-* "$work/in/"
 rm -f "$work"/in/*.oa.json "$work"/in/*.opus
 python3 scripts/make-analyzer-fixture.py "$work/in/loop128.wav"
-cargo run -q --release -p openanalysis-analyze -- "$work/in" --library "$work/library.oa.json" 2>/dev/null
+cargo run -q --release -p openanalysis-analyze -- --key "$work/in" --library "$work/library.oa.json" 2>/dev/null
 python3 - "$work/library.oa.json" > "$work/golden.txt" <<'PY'
 import hashlib, json, sys
 tracks = json.load(open(sys.argv[1]))["tracks"]

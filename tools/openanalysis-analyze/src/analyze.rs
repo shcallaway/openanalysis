@@ -24,6 +24,9 @@ pub struct FileAnalysis {
     /// The tempo when there is no grid but an estimate exists.
     pub tempo: Option<f64>,
     pub key: Option<KeyEstimate>,
+    /// Whether key detection ran (`AnalyzeOptions::skip_key` false). `key: None` with this set
+    /// means the track has no tonal content.
+    pub key_measured: bool,
     /// `waveform::BINS * 3` bytes.
     pub waveform: Vec<u8>,
     pub chromaprint: Option<Fingerprint>,
@@ -55,6 +58,9 @@ pub struct AnalyzeOptions {
     /// command line never sets it: its output depends on the audio alone.
     pub bpm_hint: Option<f64>,
     pub config: AnalysisConfig,
+    /// Leave key detection out. The command line sets this unless `--key` is given: key
+    /// detection is experimental and agrees with Rekordbox on only a minority of tracks.
+    pub skip_key: bool,
 }
 
 /// Seconds of audio Chromaprint reads, as `fpcalc` does by default.
@@ -163,7 +169,11 @@ pub fn analyze_file(path: &Path, options: &AnalyzeOptions) -> Result<FileAnalysi
     } else {
         None
     };
-    let key = detect_key(&mono, sample_rate)?;
+    let key = if options.skip_key {
+        None
+    } else {
+        detect_key(&mono, sample_rate)?
+    };
     let waveform = waveform::preview(&mono, sample_rate);
     Ok(FileAnalysis {
         container,
@@ -173,6 +183,7 @@ pub fn analyze_file(path: &Path, options: &AnalyzeOptions) -> Result<FileAnalysi
         grid,
         tempo,
         key,
+        key_measured: !options.skip_key,
         waveform,
         chromaprint,
     })

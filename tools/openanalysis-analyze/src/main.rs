@@ -28,6 +28,10 @@ struct Cli {
     /// Analyse every file again, even ones already analysed by this version.
     #[arg(long)]
     force: bool,
+    /// EXPERIMENTAL: also detect the musical key. Off by default: on his 2,270-track
+    /// comparison it agrees with Rekordbox on only a quarter of tracks.
+    #[arg(long)]
+    key: bool,
 }
 
 fn main() -> ExitCode {
@@ -38,6 +42,7 @@ fn main() -> ExitCode {
         report: cli.report,
         jobs: cli.jobs,
         force: cli.force,
+        key: cli.key,
     };
     match run(&batch) {
         Ok(outcome) => {

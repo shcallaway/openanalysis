@@ -9,7 +9,8 @@ cd "$(dirname "$0")/.."
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-analyze() { cargo run -q -p openanalysis-analyze -- "$@"; }
+analyze() { cargo run -q -p openanalysis-analyze -- --key "$@"; }
+analyze_nokey() { cargo run -q -p openanalysis-analyze -- "$@"; }
 oa() { cargo run -q -p openanalysis-cli -- "$@"; }
 export SOURCE_DATE_EPOCH=1700000000
 
@@ -24,6 +25,30 @@ printf 'not audio' > "$folder/._loop128.wav"
 
 audio_hashes() { (cd "$1" && find . -type f \( -name '*.wav' -o -name '*.flac' -o -name '*.aiff' -o -name '*.mp3' -o -name '*.m4a' \) | sort | xargs sha256sum); }
 audio_hashes "$folder" > "$work/audio.before"
+
+# 0. Without --key no key is written; asking for it later adds it and nothing else moves.
+nk="$work/nokey"
+mkdir -p "$nk"
+cp "$folder/loop128.wav" "$nk/"
+analyze_nokey "$nk"
+python3 - "$nk" <<'PY'
+import json, sys
+t = json.load(open(sys.argv[1] + "/loop128.wav.oa.json"))["tracks"][0]
+assert "key" not in t["analysis"], t["analysis"]
+assert "grid" in t["analysis"]
+PY
+analyze "$nk"
+python3 - "$nk" <<'PY'
+import json, sys
+t = json.load(open(sys.argv[1] + "/loop128.wav.oa.json"))["tracks"][0]
+assert t["analysis"]["key"]["value"] == "A:minor", t["analysis"]
+PY
+analyze_nokey "$nk"
+python3 - "$nk" <<'PY'
+import json, sys
+t = json.load(open(sys.argv[1] + "/loop128.wav.oa.json"))["tracks"][0]
+assert t["analysis"]["key"]["value"] == "A:minor", "a key written earlier must stay"
+PY
 
 # 1. First run: every file gets a valid sidecar.
 analyze "$folder" --report "$work/report1.json"

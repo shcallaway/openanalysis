@@ -41,6 +41,8 @@ pub struct Batch {
     pub jobs: Option<usize>,
     /// Re-analyse even files the incremental skip would leave alone.
     pub force: bool,
+    /// Also detect the key (experimental, off by default).
+    pub key: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -431,12 +433,15 @@ fn process(job: &Job, ctx: &Context<'_>) -> (String, FileReport, Option<Track>) 
         identity.path_hints = Some(vec![job.rel.clone()]);
     }
     if !ctx.batch.force {
-        if let Some(track) = old.as_ref().filter(|t| doc::is_current(t, &identity)) {
+        if let Some(track) = old.as_ref().filter(|t| doc::is_current(t, &identity, ctx.batch.key)) {
             return done(Status::Unchanged, None, Some(track.clone()));
         }
     }
 
-    let measured = match analyze_file(&job.abs, &AnalyzeOptions::default()) {
+    let measured = match analyze_file(&job.abs, &AnalyzeOptions {
+            skip_key: !ctx.batch.key,
+            ..AnalyzeOptions::default()
+        }) {
         Ok(m) => m,
         Err(e) => return done(Status::Failed, Some(e.to_string()), None),
     };
