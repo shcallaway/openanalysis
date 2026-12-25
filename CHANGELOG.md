@@ -9,7 +9,9 @@
 
 ## Unreleased
 
-- **New: `openanalysis-analyze`** (crate and program, `tools/openanalysis-analyze`): listens to a file or a whole folder and writes OpenAnalysis documents (tempo, beat grid, key, preview waveform, fingerprint), a sidecar per file or one library file. Incremental, resumable, merges into existing documents without clobbering, deterministic. Extracted from Hypnosis's analysis code; the tempo and pitch detection no longer use aubio (GPL), so the crate is Apache-2.0. Ships in the same release archives and brew formula as `openanalysis`. The spec, the reference library and the `openanalysis` program still never analyse audio.
+## v3.1.0 — 2026-12-25
+
+- **New: `openanalysis-analyze`** (crate and program, `tools/openanalysis-analyze`): listens to a file or a whole folder and writes OpenAnalysis documents (tempo, beat grid, preview waveform, fingerprint; key only with `--key`, experimental), a sidecar per file or one library file. Incremental, resumable, merges into existing documents without clobbering, deterministic. Extracted from Hypnosis's analysis code; the tempo and pitch detection no longer use aubio (GPL), so the crate is Apache-2.0. Ships in the same release archives and brew formula as `openanalysis`. The spec, the reference library and the `openanalysis` program still never analyse audio.
 - `scripts/check-layers.sh` now also fails if a guarded crate depends on the analyze tool, or the analyze tool on anything but the reference library.
 
 ## v3.0.0 — 2026-12-25

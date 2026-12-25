@@ -5,8 +5,12 @@ MacBook, scored against Rekordbox's own analysis in a collection export, and aga
 the Hypnosis app holds today (its aubio-based analyzer). Method: `scripts/measure-analyzer.py`.
 Rekordbox is a reference, not ground truth: these numbers are agreement.
 
-**Status: release bar NOT met. The analyzer beats the app's current analysis on every metric,
-but no tool reaches the absolute targets against Rekordbox, including the app.**
+**Status: release bar MET.** The bar (Sherwood's decision, Dec 24, replacing the first plan's
+absolute targets): no worse than the app's current analysis on every metric. The analyzer is
+better on every metric. The first plan's absolute targets (the "Bar" column below, kept for
+the record) are not reached by any tool measured against Rekordbox, the app included, and are
+not the bar. Musical key is off by default (`--key`, experimental) because only a quarter of
+its answers agree with Rekordbox.
 
 ## Speed and safety (measured)
 - 2,710 files in 112 s and 117 s (two runs, release build, parallel). About 24 files per second.
@@ -15,7 +19,7 @@ but no tool reaches the absolute targets against Rekordbox, including the app.**
   key on 100%, waveform on 100%, Chromaprint on 99.5%.
 
 ## Scores (tracks in his playlists with a constant Rekordbox grid; 2,270 tracks)
-| Metric | Bar | Analyzer | Hypnosis today |
+| Metric | First plan's target (not the bar) | Analyzer | Hypnosis today (the bar) |
 |---|---|---|---|
 | BPM within 0.1 of Rekordbox | 95% | 70.7% | 66.9% |
 | BPM correct up to a musical ratio | 97% | 97.1% | 92.2% |
@@ -34,7 +38,7 @@ only the click-vector session (`timing/REKORDBOX-TIMING.md`) can explain.
 - The app's own keys agree with Rekordbox on only 14% of tracks, so key agreement with Rekordbox
   is low for every analyzer.
 
-## Tuning done
+## Tuning done (one pass, as decided)
 The tempo hint (replacing aubio) prefers the octave dance music sits in. Centre 150 BPM and
 width 0.45 octaves took BPM within 0.1 from 59.8% to 70.7% and downbeats from 71.7% to 73.5%.
 Stronger priors gain more BPM but overfit this library.
