@@ -30,9 +30,11 @@ class Openanalysis < Formula
 
   def install
     bin.install "openanalysis"
+    bin.install "openanalysis-analyze" if File.exist?("openanalysis-analyze")
   end
 
   test do
     assert_match version.to_s, shell_output("#{bin}/openanalysis --version")
+    assert_match version.to_s, shell_output("#{bin}/openanalysis-analyze --version") if (bin/"openanalysis-analyze").exist?
   end
 end

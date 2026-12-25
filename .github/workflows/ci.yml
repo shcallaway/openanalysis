@@ -67,9 +67,23 @@ jobs:
           else
             echo "tools/openanalysis-convert/timing/rekordbox-clicks.xml not measured yet; skipped"
           fi
+      - name: Analyzer smoke (valid documents, rerun is a no-op, merge never clobbers)
+        run: scripts/smoke-analyze.sh
       - name: Packaging (what crates.io would publish)
-        run: cargo package --locked -p openanalysis -p openanalysis-convert
+        run: cargo package --locked -p openanalysis -p openanalysis-convert -p openanalysis-analyze
       - name: Publish dry run
-        run: cargo publish --dry-run --locked -p openanalysis -p openanalysis-convert
+        run: cargo publish --dry-run --locked -p openanalysis -p openanalysis-convert -p openanalysis-analyze
       - name: Smoke run of audio_sha256
         run: scripts/smoke-hash.sh
+  analyze-golden:
+    name: analyzer output is the same on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: scripts/analyze-golden.sh

@@ -1,0 +1,35 @@
+[package]
+name = "openanalysis-analyze"
+description = "Listens to audio files and writes openanalysis documents: tempo, beat grid, key and a preview waveform"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = true
+readme = "README.md"
+keywords.workspace = true
+categories = ["multimedia::audio", "command-line-utilities"]
+documentation = "https://docs.rs/openanalysis-analyze"
+include = ["src/**", "README.md", "QUALITY.md", "LICENSE*"]
+
+[lib]
+name = "openanalysis_analyze"
+path = "src/lib.rs"
+
+[[bin]]
+name = "openanalysis-analyze"
+path = "src/main.rs"
+
+[dependencies]
+openanalysis = { path = "../../crates/openanalysis", version = "=3.1.0" }
+symphonia = { version = "0.5", features = ["mp3", "flac", "wav", "isomp4", "aac", "alac", "aiff"] }
+realfft = "3"
+rusty-chromaprint = "0.3"
+rayon = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+uuid = { version = "1", features = ["v5"] }
+base64 = "0.22"
+clap = { version = "4", features = ["derive"] }
+thiserror = "2"
