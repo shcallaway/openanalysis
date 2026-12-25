@@ -40,6 +40,8 @@ jobs:
         run: cargo run -q -p openanalysis-vectors -- check vectors
       - name: Convert round trip (Rekordbox XML fixture)
         run: scripts/smoke-convert.sh
+      - name: Smoke run of the Rekordbox USB adapter
+        run: scripts/smoke-rekordbox-usb.sh
       - name: Convert round trip (Serato copies)
         run: scripts/smoke-serato.sh
       - name: Convert Serato copies of files with damaged tags
@@ -60,8 +62,8 @@ jobs:
             echo "tools/openanalysis-convert/timing/rekordbox-clicks.xml not measured yet; skipped"
           fi
       - name: Packaging (what crates.io would publish)
-        run: cargo package --locked -p openanalysis -p openanalysis-convert
+        run: cargo package --locked -p openanalysis -p openanalysis-waveform -p openanalysis-convert
       - name: Publish dry run
-        run: cargo publish --dry-run --locked -p openanalysis -p openanalysis-convert
+        run: cargo publish --dry-run --locked -p openanalysis -p openanalysis-waveform -p openanalysis-convert
       - name: Smoke run of audio_sha256
         run: scripts/smoke-hash.sh

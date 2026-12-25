@@ -7,6 +7,7 @@
 pub mod ids;
 pub mod mixxx;
 pub mod probe;
+pub mod rbusb;
 pub mod rekordbox;
 pub mod report;
 mod run;
@@ -23,6 +24,7 @@ use std::path::Path;
 /// Adapter names accepted by `--from` and `--to`.
 pub const ADAPTERS: &[&str] = &[
     "rekordbox-xml",
+    "rekordbox-usb",
     "serato",
     "traktor-nml",
     "virtualdj",
@@ -77,6 +79,7 @@ pub fn adapters_help() -> String {
 pub fn adapter(name: &str) -> Option<Box<dyn Adapter>> {
     match name {
         "rekordbox-xml" => Some(Box::new(rekordbox::RekordboxXml)),
+        "rekordbox-usb" => Some(Box::new(rbusb::RekordboxUsb)),
         "serato" => Some(Box::new(serato::Serato)),
         "traktor-nml" => Some(Box::new(traktor::TraktorNml)),
         "virtualdj" => Some(Box::new(virtualdj::VirtualDj)),

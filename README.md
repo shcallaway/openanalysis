@@ -38,8 +38,9 @@ The protocol is `spec/`, `schema/`, `vectors/` and `examples/`: everything two i
 | Protocol | `examples/` | Valid documents; `examples/invalid/` holds documents that MUST be rejected |
 | Protocol | `vectors/` | Timing vectors: click files with known positions on the `gapless-v1` timeline |
 | Reference library | `crates/openanalysis` | Rust library: serde types, schema check, semantic checks, round-trip check, `audio_sha256`, grid helpers |
-| Tools | `tools/openanalysis-convert` | Library behind `convert`: the Rekordbox XML, Traktor NML, Serato, VirtualDJ and Mixxx adapters, the loss report, id reuse |
+| Tools | `tools/openanalysis-convert` | Library behind `convert`: the Rekordbox XML, Rekordbox USB, Traktor NML, Serato, VirtualDJ and Mixxx adapters, the loss report, id reuse |
 | Tools | `tools/openanalysis-cli` | The one `openanalysis` binary: `validate` and `hash` (reference library), `convert` (tools) |
+| Tools | `tools/openanalysis-waveform` | Audio decoding and the Pioneer waveforms a Rekordbox USB stick needs (called by the USB adapter) |
 | Tools | `tools/openanalysis-vectors` | `oa-vectors`: measures decoders against the timing vectors |
 
 - One document type, two layouts. A **sidecar** holds one track and sits next to the audio as `<audio file name>.oa.json` (for example `Drop.mp3.oa.json`). A **library** file holds many tracks plus the crate (folder and playlist) tree, in any `*.oa.json` file.
@@ -119,9 +120,10 @@ Both libraries are on crates.io, with no account or token needed:
 ```sh
 cargo add openanalysis            # parse, write, validate, hash
 cargo add openanalysis-convert    # the app adapters (Rekordbox, Traktor, VirtualDJ, Mixxx, Serato)
+cargo add openanalysis-waveform   # audio decoding and Pioneer waveforms
 ```
 
-Docs: [docs.rs/openanalysis](https://docs.rs/openanalysis) and [docs.rs/openanalysis-convert](https://docs.rs/openanalysis-convert). The two crates share one version. A breaking change to either crate's Rust API is a major version bump.
+Docs: [docs.rs/openanalysis](https://docs.rs/openanalysis) and [docs.rs/openanalysis-convert](https://docs.rs/openanalysis-convert). The three crates share one version. A breaking change to either crate's Rust API is a major version bump.
 
 ### Validate and hash
 
@@ -192,6 +194,8 @@ skipped tracks: 1
   Missing - Not on this disk: audio file not found: /nonexistent/My Music/Café.mp3
 ```
 
+**Rekordbox USB** (`--from rekordbox-usb`, `--to rekordbox-usb`) reads and writes the `PIONEER/` layout a CDJ or XDJ plays from: `export.pdb`, the `ANLZ` analysis files (beat grid, hot and memory cues, loops, waveforms, phrases), playlists and the audio. Reading takes a stick made by Rekordbox or by this adapter. Writing needs a new or empty folder (never write into a real stick directly: build the folder, then copy it), copies the audio, and writes exactly what the document holds; nothing is detected, only the waveforms are computed from the audio (by `openanalysis-waveform`). The same document and audio always give the same bytes. A stick has eight hot cue pads and no fade or load cues; those are listed per track. Phrases are written as Rekordbox phrase sections (not verified on a deck). Timing uses the Rekordbox offsets, unmeasured. Go app to app in one command: `openanalysis convert rekordbox.xml --from rekordbox-xml --to rekordbox-usb -o stick-folder`.
+
 **VirtualDJ** (`--from virtualdj`, `--to virtualdj`) reads `database.xml`: tags, key, the beat grid (`Scan Bpm` is seconds per beat, `Scan Phase` a beat position), hot cues and saved loops (`Poi`). VirtualDJ keeps playlists in separate `.vdjfolder` files under `MyLists/`, so pass the VirtualDJ folder (the one holding `database.xml`) as the input to read them, and an empty folder as the output to write them; a plain `database.xml` path reads and writes songs only. Everything it cannot map (automix points, remix points, extra anchors, unknown attributes) is kept in `ext` under `dev.openanalysis.virtualdj` and written back. Go app to app in one command: `openanalysis convert rekordbox.xml --from rekordbox-xml --to virtualdj -o virtualdj-out`. Write into a scratch folder, never into VirtualDJ's own folder.
 
 Rekordbox's own exports are only the XML you get from File > Export Collection. `tools/openanalysis-convert/timing/REKORDBOX-TIMING.md` and `tools/openanalysis-convert/timing/VIRTUALDJ-TIMING.md` are the checklists for measuring each app's timing against the click vectors.
@@ -252,6 +256,7 @@ cargo build --workspace
 scripts/smoke.sh
 scripts/smoke-convert.sh
 scripts/smoke-serato.sh
+scripts/smoke-rekordbox-usb.sh
 scripts/smoke-serato-damaged.sh
 scripts/smoke-convert-traktor.sh
 scripts/smoke-convert-virtualdj.sh
