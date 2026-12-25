@@ -31,7 +31,7 @@ only the click-vector session (`timing/REKORDBOX-TIMING.md`) can explain.
 ## Why the bar is out of reach
 - About a quarter of tracks differ from Rekordbox by half or double time. The app disagrees with
   Rekordbox on the same quarter. This is a choice of octave, not a measurement error.
-- Rekordbox's keys and the app's keys agree on only 12% of tracks, so key agreement with Rekordbox
+- The app's own keys agree with Rekordbox on only 14% of tracks, so key agreement with Rekordbox
   is low for every analyzer.
 
 ## Tuning done
