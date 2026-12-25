@@ -70,6 +70,14 @@ assert grid["beats_per_bar"] == 4 and grid["source"]["app"] == "openanalysis-ana
 assert t["analysis"]["key"]["value"] == "A:minor", t["analysis"]["key"]
 assert t["audio"]["timeline"] == "gapless-v1" and abs(t["audio"]["duration"] - 24.0) < 1e-6
 assert t["analysis"]["waveform"]["bins"] == 1024
+import hashlib, math
+wd = t["analysis"]["waveform_detail"]
+assert wd["path"] == "loop128.wav.oa.waveform" and wd["rate"] == 150, wd
+assert wd["points"] == math.ceil(24.0 * 150), wd
+data = open(f"{folder}/{wd['path']}", "rb").read()
+assert len(data) == wd["points"] * 4 and hashlib.sha256(data).hexdigest() == wd["sha256"], "waveform file"
+assert wd["audio_sha256"] == t["identity"]["audio_sha256"]
+assert json.load(open(f"{folder}/loop128.wav.oa.json"))["version"] == "1.1"
 assert "created" not in json.load(open(f"{folder}/loop128.wav.oa.json"))
 print("loop128: 128.0 BPM grid, first downbeat", marker["time"], "s, key A:minor")
 PY

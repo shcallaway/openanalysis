@@ -456,7 +456,22 @@ fn process(job: &Job, ctx: &Context<'_>) -> (String, FileReport, Option<Track>) 
         .map(|t| t.id.clone())
         .unwrap_or_else(|| doc::mint_id(&job.rel, &identity));
     let hint = library_mode.then_some(job.rel.as_str());
-    let track = doc::build_track(id, identity, &measured, old.as_ref(), hint);
+    // Sidecar mode keeps the detail waveform in `<audio file name>.oa.waveform` beside the audio.
+    let detail_name = (!library_mode)
+        .then(|| {
+            job.abs
+                .file_name()
+                .map(|n| format!("{}.oa.waveform", n.to_string_lossy()))
+        })
+        .flatten();
+    let track = doc::build_track(
+        id,
+        identity,
+        &measured,
+        old.as_ref(),
+        hint,
+        detail_name.as_deref(),
+    );
 
     if library_mode {
         if let Some(partial) = ctx.partial {
@@ -473,6 +488,31 @@ fn process(job: &Job, ctx: &Context<'_>) -> (String, FileReport, Option<Track>) 
         return done(status, None, Some(track));
     }
 
+    if let (Some(name), Some(block)) = (
+        detail_name.as_deref(),
+        track
+            .analysis
+            .as_ref()
+            .and_then(|a| a.waveform_detail.as_ref()),
+    ) {
+        if block.path == name
+            && block
+                .source
+                .as_ref()
+                .is_some_and(|s| s.app.as_deref() == Some(doc::APP))
+        {
+            let path = job.abs.with_file_name(name);
+            if fs::read(&path).ok().as_deref() != Some(measured.detail.as_slice()) {
+                if let Err(e) = write_atomic(&path, &measured.detail) {
+                    return done(
+                        Status::Failed,
+                        Some(format!("cannot write waveform file: {e}")),
+                        None,
+                    );
+                }
+            }
+        }
+    }
     let document = doc::new_document(vec![track]);
     let text = match to_text(&document) {
         Ok(t) => t,

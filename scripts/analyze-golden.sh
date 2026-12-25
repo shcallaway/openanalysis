@@ -32,6 +32,9 @@ for t in sorted(tracks, key=lambda t: t["identity"]["path_hints"][0]):
     digest = hashlib.sha256(json.dumps(measured, sort_keys=True).encode()).hexdigest()
     print(digest, t["identity"]["path_hints"][0])
 PY
+# The stored detail waveforms (sidecar mode only), byte for byte.
+cargo run -q --release -p openanalysis-analyze -- "$work/in" 2>/dev/null
+(cd "$work/in" && sha256sum -- *.oa.waveform) >> "$work/golden.txt"
 if [ "${1:-}" = "--update" ]; then
   cp "$work/golden.txt" scripts/analyze-golden.txt
   echo "updated scripts/analyze-golden.txt"
