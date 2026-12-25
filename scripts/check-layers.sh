@@ -38,17 +38,18 @@ if bad:
 if misplaced:
     print("layout violation: crates/ holds only the reference crate, tools live in tools/:", *misplaced, sep="\n  ")
 
-# Analysis is out of scope (ARCHITECTURE.md, Non-goals): no workspace crate may pull in an
-# audio decoder or analyser. openanalysis-vectors is internal and unpublished; it decodes
-# only to measure where decoders place the timing-vector clicks.
+# Analysis is out of scope (ARCHITECTURE.md, Non-goals): the guarded crates may not pull in an
+# audio decoder or analyser. The list is explicit so a future dedicated analyzer crate can be
+# added without weakening the rule for these. openanalysis-vectors is not guarded: it is internal
+# and unpublished and decodes only to measure where decoders place the timing-vector clicks.
 DECODERS = {"symphonia", "rodio", "cpal", "minimp3", "minimp3_fixed", "lewton", "claxon", "hound",
             "ffmpeg-next", "ffmpeg-sys-next", "ffmpeg-sys", "ffmpeg", "rust-ffmpeg", "aubio", "aubio-rs",
             "aubio-sys", "essentia", "libloading_audio", "audiopus", "audiopus_sys", "mp3-decoder",
             "creek", "kira", "fundsp", "dasp", "rubato", "spectrum-analyzer", "rustfft", "realfft"}
-ALLOWED = {"openanalysis-vectors"}
+GUARDED = {"openanalysis", "openanalysis-convert", "openanalysis-cli"}
 decoders = []
 for m in members:
-    if pkgs[m]["name"] in ALLOWED:
+    if pkgs[m]["name"] not in GUARDED:
         continue
     stack2, seen2 = [(m, [pkgs[m]["name"]])], set()
     while stack2:
@@ -65,7 +66,7 @@ if decoders:
     print("analysis is out of scope: a crate depends on an audio decoder or analyser:", *sorted(set(decoders)), sep="\n  ")
 if bad or misplaced or decoders:
     sys.exit(1)
-print("layers ok: openanalysis depends on no tool; crates/ holds only the reference crate; no audio decoder outside openanalysis-vectors")
+print("layers ok: openanalysis depends on no tool; crates/ holds only the reference crate; no audio decoder in the guarded crates")
 PY
 
 # The protocol layer never names an app. App mappings live with the adapters in tools/.

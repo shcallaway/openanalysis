@@ -34,7 +34,7 @@ When in doubt, it does not go in the protocol.
 
 ## Non-goals
 
-- Analysis (beat, key, phrase or waveform detection; audio decoding) is out of scope for now. OpenAnalysis describes and translates what an app already computed; computing it from audio is the app's job. `scripts/check-layers.sh` fails if any workspace crate depends on an audio decoder (the one exception is the internal, unpublished `openanalysis-vectors`, which only measures where decoders place the timing-vector clicks).
+- Analysis is out of scope for now. If added later, it is a separate ecosystem tool crate that produces OpenAnalysis documents; the spec, the reference library and the converters never analyze audio. `scripts/check-layers.sh` fails if a guarded crate (`openanalysis`, `openanalysis-convert`, `openanalysis-cli`) depends on an audio decoder; a future analyzer crate is added outside that list.
 
 ## Publishing
 

@@ -13,7 +13,7 @@
 
 - **Removed `openanalysis-waveform`** (1.3.0 is yanked on crates.io). Analysis, including audio decoding and waveform computation, is out of scope for now; see ARCHITECTURE.md.
 - **Breaking, `openanalysis-convert`:** the Rekordbox USB stick writer decodes and computes nothing. `AudioFacts`, `AudioCache` and the `export_stick_with_cache*` functions are gone; `StickTrack` gains `duration_secs`, `sample_rate` and `waveforms: Option<Waveforms>`, and `Waveforms` is plain data (the five Pioneer sections as bytes the caller computed). With `None`, the stick is written without waveform sections. `openanalysis convert --to rekordbox-usb` has no waveform data, so it writes none and lists every such track in the loss report; it also needs `audio.duration` in the document (the Rekordbox XML adapter records none, so a track without one is skipped and listed, since measuring it would mean decoding the audio); the stick reader does not set it either.
-- `scripts/check-layers.sh` fails if a workspace crate depends on an audio decoder.
+- `scripts/check-layers.sh` fails if a guarded crate (`openanalysis`, `openanalysis-convert`, `openanalysis-cli`) depends on an audio decoder.
 
 ## v1.2.0 — 2026-12-24
 
