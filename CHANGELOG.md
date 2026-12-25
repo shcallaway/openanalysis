@@ -9,6 +9,10 @@
 
 ## Unreleased
 
+## v3.2.0 — 2026-12-25
+
+- **`openanalysis-analyze` writes the detail waveform** (spec 1.1, section 10a): in sidecar mode each track gets `<audio file name>.oa.waveform` next to the audio (4-band peak values, 150 points per second, uncompressed, on the `gapless-v1` timeline) and a `waveform_detail` block with the file's sha256 and the audio's `audio_sha256`; such a document declares version 1.1. Library mode writes none. The waveform code moved here from Hypnosis (`openanalysis_analyze::waveform::{compute_detail, on_spec_timeline, …}`), unchanged. A file analysed by an older version is analysed again.
+
 ## v3.1.0 — 2026-12-25
 
 - **New: `openanalysis-analyze`** (crate and program, `tools/openanalysis-analyze`): listens to a file or a whole folder and writes OpenAnalysis documents (tempo, beat grid, preview waveform, fingerprint; key only with `--key`, experimental), a sidecar per file or one library file. Incremental, resumable, merges into existing documents without clobbering, deterministic. Extracted from Hypnosis's analysis code; the tempo and pitch detection no longer use aubio (GPL), so the crate is Apache-2.0. Ships in the same release archives and brew formula as `openanalysis`. The spec, the reference library and the `openanalysis` program still never analyse audio.

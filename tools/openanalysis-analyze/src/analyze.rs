@@ -29,6 +29,9 @@ pub struct FileAnalysis {
     pub key_measured: bool,
     /// `waveform::BINS * 3` bytes.
     pub waveform: Vec<u8>,
+    /// The stored detail waveform (spec 1.1, section 10a), `ceil(duration x 150) x 4` bytes on the
+    /// `gapless-v1` timeline; see [`waveform::compute_detail`].
+    pub detail: Vec<u8>,
     pub chromaprint: Option<Fingerprint>,
 }
 
@@ -175,6 +178,11 @@ pub fn analyze_file(path: &Path, options: &AnalyzeOptions) -> Result<FileAnalysi
         detect_key(&mono, sample_rate)?
     };
     let waveform = waveform::preview(&mono, sample_rate);
+    let detail = waveform::on_spec_timeline(
+        &waveform::compute_detail(&mono, sample_rate),
+        offset_secs,
+        duration,
+    );
     Ok(FileAnalysis {
         container,
         sample_rate,
@@ -185,6 +193,7 @@ pub fn analyze_file(path: &Path, options: &AnalyzeOptions) -> Result<FileAnalysi
         key,
         key_measured: !options.skip_key,
         waveform,
+        detail,
         chromaprint,
     })
 }

@@ -701,7 +701,7 @@ checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
 name = "openanalysis"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "base64 0.23.1",
  "flate2",
@@ -713,7 +713,7 @@ dependencies = [
 
 [[package]]
 name = "openanalysis-analyze"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "base64 0.22.1",
  "clap",
@@ -731,7 +731,7 @@ dependencies = [
 
 [[package]]
 name = "openanalysis-cli"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "clap",
  "openanalysis",
@@ -740,7 +740,7 @@ dependencies = [
 
 [[package]]
 name = "openanalysis-convert"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "base64 0.23.1",
  "openanalysis",
@@ -758,7 +758,7 @@ dependencies = [
 
 [[package]]
 name = "openanalysis-vectors"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "openanalysis",
  "openanalysis-convert",

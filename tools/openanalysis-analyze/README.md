@@ -1,6 +1,6 @@
 # openanalysis-analyze
 
-Listens to audio files and writes [OpenAnalysis](https://github.com/shcallaway/openanalysis) documents: **tempo and beat grid, a preview waveform**, an optional experimental key, and a Chromaprint fingerprint. One program, one job: audio in, OpenAnalysis files out.
+Listens to audio files and writes [OpenAnalysis](https://github.com/shcallaway/openanalysis) documents: **tempo and beat grid, a preview waveform, a detail waveform file**, an optional experimental key, and a Chromaprint fingerprint. One program, one job: audio in, OpenAnalysis files out.
 
 It is an ecosystem tool, not part of the format. The spec, the reference library and the `openanalysis` program never analyse audio. Anyone can write another analyzer; every block this one writes says it came from `openanalysis-analyze` and which version.
 
@@ -12,7 +12,7 @@ openanalysis-analyze song.flac                  # one file
 openanalysis-analyze ~/Music --library ~/music.oa.json   # one library file instead (read-only folders)
 ```
 
-Reads MP3, FLAC, WAV, AIFF and MP4/M4A (AAC, ALAC). Audio files are only ever read.
+Reads MP3, FLAC, WAV, AIFF and MP4/M4A (AAC, ALAC). Audio files are only ever read. Sidecar mode also writes the detail waveform (OpenAnalysis 1.1: 4-band peak values, 150 points per second) as `<audio file name>.oa.waveform` next to the audio, referenced from the sidecar with its sha256 and the audio's `audio_sha256`; `--library` mode writes none.
 
 | Option | |
 | --- | --- |

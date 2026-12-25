@@ -6,7 +6,7 @@ use crate::waveform;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use openanalysis::{
     Analysis, Audio, Chromaprint, Document, Generator, Grid, GridMarker, Identity, Key, Source,
-    Tempo, Track, Waveform,
+    Tempo, Track, Waveform, WaveformDetail,
 };
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
@@ -45,7 +45,17 @@ pub fn generator() -> Generator {
 
 /// An empty document with this program as its generator.
 pub fn new_document(tracks: Vec<Track>) -> Document {
-    let mut document = Document::new("openanalysis".into(), "1.0".into(), tracks);
+    // A document that holds a stored detail waveform must declare 1.1 (spec 10a).
+    let version = if tracks.iter().any(|t| {
+        t.analysis
+            .as_ref()
+            .is_some_and(|a| a.waveform_detail.is_some())
+    }) {
+        "1.1"
+    } else {
+        "1.0"
+    };
+    let mut document = Document::new("openanalysis".into(), version.into(), tracks);
     document.generator = Some(generator());
     document
 }
@@ -221,6 +231,24 @@ fn fresh(measured: &FileAnalysis, at: &str) -> Fresh {
     }
 }
 
+/// The `waveform_detail` block for a stored file `name` (next to the document) holding `bytes`.
+pub fn detail_block(name: &str, bytes: &[u8], audio_sha256: String, at: &str) -> WaveformDetail {
+    let mut block = WaveformDetail::new(
+        waveform::DETAIL_RATE,
+        (bytes.len() / waveform::DETAIL_BANDS) as u64,
+        ["all", "low", "mid", "high"].map(String::from).to_vec(),
+        "u8".into(),
+        name.to_string(),
+        Sha256::digest(bytes)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect(),
+        audio_sha256,
+    );
+    block.source = Some(source(at));
+    block
+}
+
 fn values_equal<T: serde::Serialize>(a: &T, b: &T) -> bool {
     let strip = |v: &mut Value| {
         if let Some(o) = v.as_object_mut() {
@@ -250,6 +278,7 @@ pub fn build_track(
     measured: &FileAnalysis,
     old: Option<&Track>,
     path_hint: Option<&str>,
+    detail_file: Option<&str>,
 ) -> Track {
     let at = now();
     let new = fresh(measured, &at);
@@ -332,6 +361,26 @@ pub fn build_track(
             Some(o) if values_equal(o, &new.waveform) => Some(o.clone()),
             _ => Some(new.waveform),
         };
+    }
+    // Detail waveform: only when the caller stores the file (sidecar mode) and the audio has an
+    // `audio_sha256` to tie it to.
+    if let Some(name) = detail_file {
+        if old_analysis
+            .waveform_detail
+            .as_ref()
+            .is_none_or(|w| is_ours(w.source.as_ref()))
+        {
+            let fresh_detail = track
+                .identity
+                .audio_sha256
+                .clone()
+                .filter(|_| !measured.detail.is_empty())
+                .map(|audio_sha256| detail_block(name, &measured.detail, audio_sha256, &at));
+            analysis.waveform_detail = match (old_analysis.waveform_detail.as_ref(), fresh_detail) {
+                (Some(o), Some(n)) if values_equal(o, &n) => Some(o.clone()),
+                (_, n) => n,
+            };
+        }
     }
     track.analysis = Some(analysis);
 
