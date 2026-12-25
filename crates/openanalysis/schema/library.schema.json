@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://openanalysis.dev/schema/1.0/library.schema.json",
+  "$id": "https://openanalysis.dev/schema/1.1/library.schema.json",
   "title": "openanalysis library document",
   "description": "Library layout: any number of tracks plus the collection tree. Any file name ending in .oa.json.",
   "$ref": "document.schema.json"

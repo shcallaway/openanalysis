@@ -188,9 +188,7 @@ fn label(t: &Track) -> String {
 fn carry_collections(new: &mut [Collection], old: &[Collection]) {
     let mut taken = HashSet::new();
     for n in new.iter_mut() {
-        let name_of = |c: &Collection| match c {
-            Collection::Folder { name, .. } | Collection::Playlist { name, .. } => name.clone(),
-        };
+        let name_of = |c: &Collection| c.name().to_string();
         let kind_folder = matches!(n, Collection::Folder { .. });
         let nn = name_of(n);
         let Some((k, o)) = old.iter().enumerate().find(|(k, o)| {
@@ -232,6 +230,7 @@ fn remap_refs(cs: &mut [Collection], map: &HashMap<String, String>) {
                     }
                 }
             }
+            _ => {}
         }
     }
 }

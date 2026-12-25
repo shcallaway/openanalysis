@@ -20,6 +20,7 @@ Each vector is 2.0 s of silence with four click bursts (Hann-windowed 2 kHz sine
 | `click-aac-apple.m4a` | AAC-LC from Apple's encoder (afconvert, macOS 26.2): `iTunSMPB` only, priming 2112 |
 | `click-48k.opus` | Opus, pre-skip 312, 48 kHz |
 | `click-tempo-change.flac` + `.oa.json` | a click on every beat of a two-marker grid (120 BPM for 6 beats, then 150 BPM in 3/4): the sidecar's grid, expanded by `openanalysis::grid::beats`, must land on every click |
+| `click-44k.flac.oa.json` + `click-44k.flac.oa.waveform` | a detail waveform (spec section 10a, 1.1) for `click-44k.flac`: 300 points; the `all` band is the exact peak per point, so each click shows in the point(s) it falls in (0.05 s in point 7; the clicks at 0.5, 1.0 and 1.5 s straddle points 74/75, 149/150 and 224/225); band values are idealised (the 2 kHz tone is all `mid`). `python3 vectors/waveform.py` rewrites both files; CI validates the pair with `openanalysis validate`, which checks the file's length and SHA-256 |
 
 For the headerless MP3 (and the Xing frame without the extension) the spec removes only the 529 decoder-delay samples, so the click is expected at source + 576 (the unsignalled encoder delay stays). `python3 vectors/generate.py [names...]` rewrites only the named files (all files with no names); `expected.json` is always rewritten.
 

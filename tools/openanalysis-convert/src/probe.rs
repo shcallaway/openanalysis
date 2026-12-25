@@ -48,6 +48,13 @@ pub struct FileInfo {
 pub struct Ctx {
     /// When set, a file that is not at its recorded path is looked up by file name here.
     pub rebase_dir: Option<PathBuf>,
+    /// The folder of the document being written: a stored waveform's `path` is relative to it.
+    pub doc_dir: Option<PathBuf>,
+    /// Where a reader puts the stored waveform files it makes (and the folder their `path`
+    /// is relative to). `None`: the reader makes none.
+    pub waveform_dir: Option<PathBuf>,
+    /// Waveform sections the caller computed, by track `id`. They win over the stored waveform.
+    pub waveform_override: HashMap<String, crate::rbusb::stick::Waveforms>,
     cache: HashMap<PathBuf, Result<FileInfo, String>>,
 }
 
@@ -55,6 +62,9 @@ impl Ctx {
     pub fn new(rebase_dir: Option<PathBuf>) -> Self {
         Ctx {
             rebase_dir,
+            doc_dir: None,
+            waveform_dir: None,
+            waveform_override: HashMap::new(),
             cache: HashMap::new(),
         }
     }

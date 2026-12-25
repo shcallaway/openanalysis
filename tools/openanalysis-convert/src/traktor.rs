@@ -293,11 +293,11 @@ impl Col {
 }
 
 fn source(app_version: &Option<String>) -> Source {
-    Source {
-        method: "import".into(),
-        app: Some("traktor".into()),
-        app_version: app_version.clone(),
-        at: None,
+    {
+        let mut v = Source::new("import".into());
+        v.app = Some("traktor".into());
+        v.app_version = app_version.clone();
+        v
     }
 }
 
@@ -390,21 +390,20 @@ fn read_cue(c: Node, info: &FileInfo, app: &Option<String>) -> Result<Option<Cue
         .attribute("NAME")
         .filter(|s| !s.is_empty() && *s != "n.n.")
         .map(String::from);
-    Ok(Some(Cue {
-        kind: if is_loop { CueKind::Loop } else { CueKind::Cue },
-        time,
-        end,
-        slot: (hot >= 0).then_some(hot as u32),
-        role: if is_loop {
+    Ok(Some({
+        let mut v = Cue::new(if is_loop { CueKind::Loop } else { CueKind::Cue }, time);
+        v.end = end;
+        v.slot = (hot >= 0).then_some(hot as u32);
+        v.role = if is_loop {
             None
         } else {
             role.map(String::from)
-        },
-        name,
-        color: None,
-        source: Some(source(app)),
-        ext: (!extra.is_empty())
-            .then(|| Map::from_iter([(EXT_KEY.to_string(), Value::Object(extra))])),
+        };
+        v.name = name;
+        v.source = Some(source(app));
+        v.ext = (!extra.is_empty())
+            .then(|| Map::from_iter([(EXT_KEY.to_string(), Value::Object(extra))]));
+        v
     }))
 }
 
@@ -471,27 +470,28 @@ fn read_entry(
             r.map(|v| (v as u32 * 51).to_string())
         })
         .flatten();
-    let md = Metadata {
-        title: col.text(Some(e), "ENTRY", "TITLE"),
-        artists: artist.map(|s| vec![s]),
-        remixers: remixer.map(|s| vec![s]),
-        album: col.text(album_el, "ALBUM", "TITLE"),
-        genres: genre.map(|s| vec![s]),
-        label: col.text(info_el, "INFO", "LABEL"),
-        year: released.as_ref().and_then(|d| d[..4].parse().ok()),
-        release_date: released,
-        track_number,
-        comment: col.text(info_el, "INFO", "COMMENT"),
-        rating,
-        date_added: added.map(|d| format!("{d}T00:00:00Z")),
-        play_count: col.val(
+    let md = {
+        let mut v = Metadata::default();
+        v.title = col.text(Some(e), "ENTRY", "TITLE");
+        v.artists = artist.map(|s| vec![s]);
+        v.remixers = remixer.map(|s| vec![s]);
+        v.album = col.text(album_el, "ALBUM", "TITLE");
+        v.genres = genre.map(|s| vec![s]);
+        v.label = col.text(info_el, "INFO", "LABEL");
+        v.year = released.as_ref().and_then(|d| d[..4].parse().ok());
+        v.release_date = released;
+        v.track_number = track_number;
+        v.comment = col.text(info_el, "INFO", "COMMENT");
+        v.rating = rating;
+        v.date_added = added.map(|d| format!("{d}T00:00:00Z"));
+        v.play_count = col.val(
             info_el,
             "INFO",
             "PLAYCOUNT",
             |s| s.trim().parse::<u64>().ok(),
             |v| Some(v.to_string()),
-        ),
-        ..Default::default()
+        );
+        v
     };
     // `date_added` carries a time of day in the document; Traktor keeps only the date.
     let from_value = col.val(
@@ -571,17 +571,15 @@ fn read_entry(
             t = round(t + 60.0 / b, 6);
             bar_beat = bar_beat % 4 + 1;
         }
-        grid = Some(Grid {
-            markers: vec![GridMarker {
-                time: t,
-                beats_to_next: None,
-                bpm: Some(b),
-                bar_beat: (bar_beat != 1).then_some(bar_beat),
-                beats_per_bar: None,
-            }],
-            beats_per_bar: None,
-            locked: None,
-            source: Some(source(app)),
+        grid = Some({
+            let mut v = Grid::new(vec![{
+                let mut v = GridMarker::new(t);
+                v.bpm = Some(b);
+                v.bar_beat = (bar_beat != 1).then_some(bar_beat);
+                v
+            }]);
+            v.source = Some(source(app));
+            v
         });
         // Attributes the writer would emit anyway are not kept.
         let mut m = first.1;
@@ -618,9 +616,10 @@ fn read_entry(
         });
     }
     let tempo = match (&grid, bpm) {
-        (None, Some(b)) => Some(Tempo {
-            bpm: b,
-            source: Some(source(app)),
+        (None, Some(b)) => Some({
+            let mut v = Tempo::new(b);
+            v.source = Some(source(app));
+            v
         }),
         _ => None,
     };
@@ -707,40 +706,39 @@ fn read_entry(
         block.insert("grid_extra".into(), Value::Array(grid_extra));
     }
     let has_analysis = grid.is_some() || tempo.is_some() || key_value.is_some();
-    let track = Track {
-        id: ids::new_id(),
-        updated: None,
-        identity: Identity {
-            audio_sha256: info.audio_sha256.clone(),
-            file_sha256: info.file_sha256.clone(),
-            size_bytes: Some(info.size_bytes),
-            chromaprint: None,
-            isrc: None,
-            musicbrainz_recording_id: None,
-            path_hints: Some(vec![path.to_string_lossy().into_owned()]),
-        },
-        audio: Some(Audio {
-            container: Some(info.container.into()),
-            sample_rate: info.sample_rate,
-            channels: None,
-            duration: None,
-            timeline: "gapless-v1".into(),
-        }),
-        metadata: Some(md),
-        analysis: has_analysis.then(|| Analysis {
-            grid,
-            tempo,
-            key: key_value.map(|k| Key {
-                value: k,
-                source: Some(source(app)),
-            }),
-            ..Default::default()
-        }),
-        cues: (!cues.is_empty()).then_some(cues),
-        ext: Some(Map::from_iter([(
+    let track = {
+        let mut v = Track::new(ids::new_id(), {
+            let mut v = Identity::default();
+            v.audio_sha256 = info.audio_sha256.clone();
+            v.file_sha256 = info.file_sha256.clone();
+            v.size_bytes = Some(info.size_bytes);
+            v.path_hints = Some(vec![path.to_string_lossy().into_owned()]);
+            v
+        });
+        v.audio = Some({
+            let mut v = Audio::new("gapless-v1".into());
+            v.container = Some(info.container.into());
+            v.sample_rate = info.sample_rate;
+            v
+        });
+        v.metadata = Some(md);
+        v.analysis = has_analysis.then(|| {
+            let mut v = Analysis::default();
+            v.grid = grid;
+            v.tempo = tempo;
+            v.key = key_value.map(|k| {
+                let mut v = Key::new(k);
+                v.source = Some(source(app));
+                v
+            });
+            v
+        });
+        v.cues = (!cues.is_empty()).then_some(cues);
+        v.ext = Some(Map::from_iter([(
             EXT_KEY.to_string(),
             Value::Object(block),
-        )])),
+        )]));
+        v
     };
     Ok(Entry { track, key })
 }
@@ -758,14 +756,12 @@ fn read_nodes(
         match n.attribute("TYPE") {
             Some("FOLDER") => {
                 let sub = child(n, "SUBNODES");
-                out.push(Collection::Folder {
-                    id: ids::new_id(),
+                out.push(Collection::folder(
+                    ids::new_id(),
                     name,
-                    children: sub
-                        .map(|s| read_nodes(s, by_key, dropped, issues))
+                    sub.map(|s| read_nodes(s, by_key, dropped, issues))
                         .unwrap_or_default(),
-                    ext: None,
-                });
+                ));
             }
             Some("PLAYLIST") => {
                 let mut tracks = Vec::new();
@@ -782,12 +778,7 @@ fn read_nodes(
                         None => *dropped += 1,
                     }
                 }
-                out.push(Collection::Playlist {
-                    id: ids::new_id(),
-                    name,
-                    tracks,
-                    ext: None,
-                });
+                out.push(Collection::playlist(ids::new_id(), name, tracks));
             }
             other => issues.push(Note {
                 what: format!("playlist {name:?}"),
@@ -885,20 +876,17 @@ impl Adapter for TraktorNml {
                 .collect();
             block.insert("head".into(), Value::Object(attrs));
         }
-        let doc = Document {
-            schema: None,
-            format: "openanalysis".into(),
-            version: "1.0".into(),
-            generator: Some(Generator {
-                name: "openanalysis-convert".into(),
-                version: Some(env!("CARGO_PKG_VERSION").into()),
-            }),
-            created: None,
-            tags: None,
-            tracks,
-            collections: (!collections.is_empty()).then_some(collections),
-            ext: (!block.is_empty())
-                .then(|| Map::from_iter([(EXT_KEY.to_string(), Value::Object(block))])),
+        let doc = {
+            let mut v = Document::new("openanalysis".into(), "1.0".into(), tracks);
+            v.generator = Some({
+                let mut v = Generator::new("openanalysis-convert".into());
+                v.version = Some(env!("CARGO_PKG_VERSION").into());
+                v
+            });
+            v.collections = (!collections.is_empty()).then_some(collections);
+            v.ext = (!block.is_empty())
+                .then(|| Map::from_iter([(EXT_KEY.to_string(), Value::Object(block))]));
+            v
         };
         Ok(ReadOutcome {
             doc,
@@ -1412,6 +1400,7 @@ fn nodes_xml(cs: &[Collection], keys: &HashMap<&str, String>, out: &mut Vec<Stri
                 }
                 out.push("</PLAYLIST></NODE>".into());
             }
+            _ => {}
         }
     }
 }

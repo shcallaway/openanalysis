@@ -661,6 +661,13 @@ pub fn parse_pqtz(sec: &[u8]) -> Result<Vec<Beat>, RbError> {
 pub type Section = ([u8; 4], Vec<u8>);
 
 /// Split a PMAI file into (magic, full section bytes) pairs. Test helper.
+/// The entries of a PWAV/PWV3/PWV4/PWV5-style section: the bytes after its header, or `None`
+/// when the header is shorter than its 12 fixed bytes or claims more than the section holds.
+pub fn section_data(sec: &[u8]) -> Option<&[u8]> {
+    let head = u32::from_be_bytes(sec.get(4..8)?.try_into().ok()?) as usize;
+    (head >= 12 && head <= sec.len()).then(|| &sec[head..])
+}
+
 pub fn split_sections(data: &[u8]) -> Result<Vec<Section>, RbError> {
     if data.len() < 28 || &data[0..4] != b"PMAI" {
         return Err(RbError::Parse("not a PMAI file".into()));

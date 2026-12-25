@@ -17,7 +17,7 @@ pub use model::*;
 use serde_json::Value;
 
 /// The spec version this crate fully knows: `(major, minor)`.
-pub const SUPPORTED_VERSION: (u32, u32) = (1, 0);
+pub const SUPPORTED_VERSION: (u32, u32) = (1, 1);
 
 /// Which layout to validate against.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -114,6 +114,24 @@ pub fn validate_bytes(bytes: &[u8], layout: Layout) -> Report {
             report
         }
     }
+}
+
+/// Validate a document file on disk: everything [`validate_bytes`] checks, plus the files
+/// the document points at (detail waveforms, spec section 15 rule 14), resolved against
+/// the document's directory.
+pub fn validate_file(path: &std::path::Path, layout: Layout) -> std::io::Result<Report> {
+    let bytes = std::fs::read(path)?;
+    let mut report = validate_bytes(&bytes, layout);
+    if report.is_valid() {
+        if let Ok(doc) = decode_bytes(&bytes)
+            .map_err(|_| ())
+            .and_then(|t| serde_json::from_str::<Document>(&t).map_err(|_| ()))
+        {
+            let dir = path.parent().unwrap_or_else(|| std::path::Path::new(""));
+            semantic::check_waveform_files(&doc, dir, &mut report);
+        }
+    }
+    Ok(report)
 }
 
 /// Validate a document given as JSON text.

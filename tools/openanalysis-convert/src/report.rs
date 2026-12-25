@@ -163,10 +163,7 @@ pub fn align_ids(doc: &Document, written: &[usize], back: &mut Document) -> bool
         }
     }
     fn key(c: &Collection) -> (bool, &str) {
-        match c {
-            Collection::Folder { name, .. } => (true, name),
-            Collection::Playlist { name, .. } => (false, name),
-        }
+        (c.is_folder(), c.name())
     }
     fn walk(a: &[Collection], b: &mut Vec<Collection>, map: &BTreeMap<String, String>) -> bool {
         // Put b in a's order: each a takes the first unused b with the same kind and name.
@@ -235,6 +232,7 @@ pub fn align_ids(doc: &Document, written: &[usize], back: &mut Document) -> bool
                         }
                     }
                 }
+                _ => {}
             }
         }
     }

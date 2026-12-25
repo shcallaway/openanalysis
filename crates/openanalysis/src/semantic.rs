@@ -1,9 +1,14 @@
 //! Rules from spec section 15 that a JSON Schema cannot express, plus the round-trip check.
 
-use crate::{Collection, CueKind, Diagnostic, Document, Report, Track};
+use crate::{Collection, CueKind, Diagnostic, Document, Report, Track, WaveformDetail};
 use base64::Engine;
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::collections::HashSet;
+use std::path::Path;
+
+/// Bytes per point in a detail waveform file: `all`, `low`, `mid`, `high`.
+pub const WAVEFORM_DETAIL_BYTES_PER_POINT: u64 = 4;
 
 pub fn check(doc: &Document, report: &mut Report) {
     let registry = check_tags(doc, report);
@@ -16,7 +21,7 @@ pub fn check(doc: &Document, report: &mut Report) {
                 format!("duplicate track id {}", track.id),
             );
         }
-        check_track(track, &base, report);
+        check_track(track, &base, &doc.version, report);
         check_metadata(track, &base, registry.as_ref(), report);
     }
     check_collections(doc, &ids, report);
@@ -83,7 +88,7 @@ fn check_metadata(
     }
 }
 
-fn check_track(track: &Track, base: &str, report: &mut Report) {
+fn check_track(track: &Track, base: &str, version: &str, report: &mut Report) {
     let duration = track.audio.as_ref().and_then(|a| a.duration);
     let in_range = |t: f64| t >= 0.0 && duration.is_none_or(|d| t <= d);
     let range_msg = |what: &str, t: f64| {
@@ -171,6 +176,9 @@ fn check_track(track: &Track, base: &str, report: &mut Report) {
                 }
                 Err(e) => report.error(wb, format!("data is not valid base64: {e}")),
             }
+        }
+        if let Some(wd) = &analysis.waveform_detail {
+            check_waveform_detail(track, wd, base, version, duration, report);
         }
     }
 
@@ -299,5 +307,118 @@ fn diff(a: &Value, b: &Value, path: &str) -> Option<Diagnostic> {
         }
         _ if a == b => None,
         _ => lost(path, "value changed"),
+    }
+}
+
+/// Section 15 rules 12-14: the detail waveform block on its own (no file access).
+fn check_waveform_detail(
+    track: &Track,
+    wd: &WaveformDetail,
+    base: &str,
+    version: &str,
+    duration: Option<f64>,
+    report: &mut Report,
+) {
+    let wb = format!("{base}/analysis/waveform_detail");
+    let minor = version
+        .split_once('.')
+        .and_then(|(_, m)| m.parse::<u32>().ok())
+        .unwrap_or(0);
+    if minor < 1 {
+        report.error(
+            &wb,
+            format!("waveform_detail needs version 1.1 or later (document says {version})"),
+        );
+    }
+    if let Some(d) = duration {
+        let expected = (d * f64::from(wd.rate)).ceil();
+        if (wd.points as f64 - expected).abs() > 1.0 {
+            report.error(
+                format!("{wb}/points"),
+                format!(
+                    "points is {}, expected ceil(duration x rate) = {expected}",
+                    wd.points
+                ),
+            );
+        }
+    }
+    match track.identity.audio_sha256.as_deref() {
+        None => report.error(
+            format!("{wb}/audio_sha256"),
+            "a detail waveform needs identity.audio_sha256 on its track",
+        ),
+        Some(h) if h != wd.audio_sha256 => report.warning(
+            format!("{wb}/audio_sha256"),
+            "stale waveform: made from other audio than identity.audio_sha256; readers ignore it",
+        ),
+        Some(_) => {}
+    }
+    if let Some(why) = bad_relative_path(&wd.path) {
+        report.error(format!("{wb}/path"), why);
+    }
+}
+
+/// `path` is relative, '/'-separated, with no empty or "." segments.
+fn bad_relative_path(p: &str) -> Option<&'static str> {
+    let b = p.as_bytes();
+    if p.starts_with('/') || (b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':') {
+        return Some("path must be relative");
+    }
+    if p.contains('\\') || p.contains('\0') {
+        return Some("path must use '/' separators and no NUL");
+    }
+    if p.split('/').any(|seg| seg.is_empty() || seg == ".") {
+        return Some("path must not have empty or \".\" segments");
+    }
+    None
+}
+
+/// Section 15 rule 14, for a document read from disk: each detail waveform file that the
+/// document points at exists, is `points` x 4 bytes long and matches `sha256`. Problems
+/// are warnings: a reader treats such a waveform as absent, and the document stays valid.
+pub fn check_waveform_files(doc: &Document, dir: &Path, report: &mut Report) {
+    for (i, track) in doc.tracks.iter().enumerate() {
+        let Some(wd) = track
+            .analysis
+            .as_ref()
+            .and_then(|a| a.waveform_detail.as_ref())
+        else {
+            continue;
+        };
+        if bad_relative_path(&wd.path).is_some() {
+            continue;
+        }
+        let wb = format!("/tracks/{i}/analysis/waveform_detail/path");
+        let bytes = match std::fs::read(dir.join(&wd.path)) {
+            Ok(b) => b,
+            Err(e) => {
+                report.warning(
+                    wb,
+                    format!(
+                        "cannot read waveform file {}: {e}; readers treat it as absent",
+                        wd.path
+                    ),
+                );
+                continue;
+            }
+        };
+        let want = wd.points * WAVEFORM_DETAIL_BYTES_PER_POINT;
+        if bytes.len() as u64 != want {
+            report.warning(
+                wb,
+                format!(
+                    "waveform file is {} bytes, expected points x 4 = {want}; readers ignore it",
+                    bytes.len()
+                ),
+            );
+            continue;
+        }
+        let got: String = Sha256::digest(&bytes)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        if got != wd.sha256 {
+            report.warning(wb, "waveform file does not match sha256; readers ignore it");
+        }
     }
 }

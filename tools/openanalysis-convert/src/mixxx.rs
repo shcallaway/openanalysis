@@ -337,11 +337,11 @@ const BEAT_MAP_VERSION: &str = "BeatMap-1.0";
 const KEY_MAP_VERSION: &str = "KeyMap-1.0";
 
 fn source(app_version: &Option<String>) -> Source {
-    Source {
-        method: "import".into(),
-        app: Some("mixxx".into()),
-        app_version: app_version.clone(),
-        at: None,
+    {
+        let mut v = Source::new("import".into());
+        v.app = Some("mixxx".into());
+        v.app_version = app_version.clone();
+        v
     }
 }
 
@@ -363,12 +363,10 @@ fn grid_from_constant(first: i64, bpm: f64, rate: u32) -> Result<Vec<GridMarker>
             t = 0.0;
         }
     }
-    Ok(vec![GridMarker {
-        time: t,
-        beats_to_next: None,
-        bpm: Some(bpm),
-        bar_beat: None,
-        beats_per_bar: None,
+    Ok(vec![{
+        let mut v = GridMarker::new(t);
+        v.bpm = Some(bpm);
+        v
     }])
 }
 
@@ -414,12 +412,11 @@ fn grid_from_beats(frames: &[i64], rate: u32) -> Result<Vec<GridMarker>, String>
             ));
         }
         let last = k + 1 == starts.len();
-        markers.push(GridMarker {
-            time,
-            beats_to_next: (!last).then_some(beats as u32),
-            bpm: last.then_some(tempo),
-            bar_beat: None,
-            beats_per_bar: None,
+        markers.push({
+            let mut v = GridMarker::new(time);
+            v.beats_to_next = (!last).then_some(beats as u32);
+            v.bpm = last.then_some(tempo);
+            v
         });
     }
     Ok(markers)
@@ -737,17 +734,17 @@ fn read_cues(
         };
         let src = Some(source(app));
         let col = color.map(colour_hex);
-        let mk = |kind, end, slot, role: Option<&str>, ext: Map<String, Value>| Cue {
-            kind,
-            time,
-            end,
-            slot,
-            role: role.map(String::from),
-            name: name.clone(),
-            color: col.clone(),
-            source: src.clone(),
-            ext: (!ext.is_empty())
-                .then(|| Map::from_iter([(EXT_KEY.to_string(), Value::Object(ext))])),
+        let mk = |kind, end, slot, role: Option<&str>, ext: Map<String, Value>| {
+            let mut v = Cue::new(kind, time);
+            v.end = end;
+            v.slot = slot;
+            v.role = role.map(String::from);
+            v.name = name.clone();
+            v.color = col.clone();
+            v.source = src.clone();
+            v.ext = (!ext.is_empty())
+                .then(|| Map::from_iter([(EXT_KEY.to_string(), Value::Object(ext))]));
+            v
         };
         match t {
             1 if pos >= 0.0 && hot >= 0 => {
@@ -899,22 +896,23 @@ fn read_track(
             raw.insert("datetime_added".into(), raw_text.clone().into());
         }
     }
-    let md = Metadata {
-        title: text("title"),
-        artists: text("artist").map(|s| vec![s]),
-        album: text("album"),
-        album_artist: text("album_artist"),
-        genres: text("genre").map(|s| vec![s]),
-        year: year.as_ref().and_then(|y| y.0),
-        release_date: year.and_then(|y| y.1),
-        track_number,
-        track_total,
-        comment: text("comment"),
-        rating,
-        color: r.int("color").map(colour_hex),
-        date_added,
-        play_count: r.int("timesplayed").filter(|n| *n >= 0).map(|n| n as u64),
-        ..Default::default()
+    let md = {
+        let mut v = Metadata::default();
+        v.title = text("title");
+        v.artists = text("artist").map(|s| vec![s]);
+        v.album = text("album");
+        v.album_artist = text("album_artist");
+        v.genres = text("genre").map(|s| vec![s]);
+        v.year = year.as_ref().and_then(|y| y.0);
+        v.release_date = year.and_then(|y| y.1);
+        v.track_number = track_number;
+        v.track_total = track_total;
+        v.comment = text("comment");
+        v.rating = rating;
+        v.color = r.int("color").map(colour_hex);
+        v.date_added = date_added;
+        v.play_count = r.int("timesplayed").filter(|n| *n >= 0).map(|n| n as u64);
+        v
     };
 
     // Key: `key_id` is the key; a key with no id keeps its text in ext.
@@ -951,11 +949,11 @@ fn read_track(
         };
         match made {
             Ok(markers) => {
-                grid = Some(Grid {
-                    markers,
-                    beats_per_bar: None,
-                    locked: (r.int("bpm_lock") == Some(1)).then_some(true),
-                    source: Some(source(app)),
+                grid = Some({
+                    let mut v = Grid::new(markers);
+                    v.locked = (r.int("bpm_lock") == Some(1)).then_some(true);
+                    v.source = Some(source(app));
+                    v
                 });
             }
             Err(why) => {
@@ -970,9 +968,10 @@ fn read_track(
     }
     let bpm_col = r.real("bpm");
     let tempo = match (&grid, bpm_col) {
-        (None, Some(b)) if tempo_ok(b) => Some(Tempo {
-            bpm: b,
-            source: Some(source(app)),
+        (None, Some(b)) if tempo_ok(b) => Some({
+            let mut v = Tempo::new(b);
+            v.source = Some(source(app));
+            v
         }),
         _ => None,
     };
@@ -1038,40 +1037,40 @@ fn read_track(
         block.insert("cues_other".into(), Value::Array(other));
     }
     let has_analysis = grid.is_some() || tempo.is_some() || key.is_some();
-    let t = Track {
-        id: ids::new_id(),
-        updated: None,
-        identity: Identity {
-            audio_sha256: info.audio_sha256.clone(),
-            file_sha256: info.file_sha256.clone(),
-            size_bytes: Some(info.size_bytes),
-            chromaprint: None,
-            isrc: None,
-            musicbrainz_recording_id: None,
-            path_hints: Some(vec![path.clone()]),
-        },
-        audio: Some(Audio {
-            container: Some(info.container.into()),
-            sample_rate: rate,
-            channels: r.int("channels").filter(|c| *c > 0).map(|c| c as u32),
-            duration: None,
-            timeline: "gapless-v1".into(),
-        }),
-        metadata: Some(md),
-        analysis: has_analysis.then(|| Analysis {
-            grid,
-            tempo,
-            key: key.map(|k| Key {
-                value: k,
-                source: Some(source(app)),
-            }),
-            ..Default::default()
-        }),
-        cues: (!cues.is_empty()).then_some(cues),
-        ext: Some(Map::from_iter([(
+    let t = {
+        let mut v = Track::new(ids::new_id(), {
+            let mut v = Identity::default();
+            v.audio_sha256 = info.audio_sha256.clone();
+            v.file_sha256 = info.file_sha256.clone();
+            v.size_bytes = Some(info.size_bytes);
+            v.path_hints = Some(vec![path.clone()]);
+            v
+        });
+        v.audio = Some({
+            let mut v = Audio::new("gapless-v1".into());
+            v.container = Some(info.container.into());
+            v.sample_rate = rate;
+            v.channels = r.int("channels").filter(|c| *c > 0).map(|c| c as u32);
+            v
+        });
+        v.metadata = Some(md);
+        v.analysis = has_analysis.then(|| {
+            let mut v = Analysis::default();
+            v.grid = grid;
+            v.tempo = tempo;
+            v.key = key.map(|k| {
+                let mut v = Key::new(k);
+                v.source = Some(source(app));
+                v
+            });
+            v
+        });
+        v.cues = (!cues.is_empty()).then_some(cues);
+        v.ext = Some(Map::from_iter([(
             EXT_KEY.to_string(),
             Value::Object(block),
-        )])),
+        )]));
+        v
     };
     Ok((t, track_id))
 }
@@ -1217,12 +1216,9 @@ impl Adapter for Mixxx {
                     ext.insert(k.into(), v.into());
                 }
             }
-            collections.push(Collection::Playlist {
-                id: ids::new_id(),
-                name,
-                tracks: tr,
-                ext: Some(Map::from_iter([(EXT_KEY.to_string(), Value::Object(ext))])),
-            });
+            collections.push(Collection::playlist(ids::new_id(), name, tr).with_ext(Some(
+                Map::from_iter([(EXT_KEY.to_string(), Value::Object(ext))]),
+            )));
         }
         let crate_rows = rows(&conn, "SELECT * FROM crates ORDER BY id")?;
         let crate_tracks = rows(
@@ -1247,12 +1243,13 @@ impl Adapter for Mixxx {
             for k in ["show", "locked", "autodj_source"] {
                 ext.insert(k.into(), c.int(k).into());
             }
-            collections.push(Collection::Playlist {
-                id: ids::new_id(),
-                name: c.txt("name").unwrap_or_default(),
-                tracks: tr,
-                ext: Some(Map::from_iter([(EXT_KEY.to_string(), Value::Object(ext))])),
-            });
+            collections.push(
+                Collection::playlist(ids::new_id(), c.txt("name").unwrap_or_default(), tr)
+                    .with_ext(Some(Map::from_iter([(
+                        EXT_KEY.to_string(),
+                        Value::Object(ext),
+                    )]))),
+            );
         }
         if dropped > 0 {
             issues.push(Note {
@@ -1270,22 +1267,19 @@ impl Adapter for Mixxx {
             dblock.insert("hidden_playlists".into(), Value::Array(hidden_lists));
         }
         let total = lib.len();
-        let doc = Document {
-            schema: None,
-            format: "openanalysis".into(),
-            version: "1.0".into(),
-            generator: Some(Generator {
-                name: "openanalysis-convert".into(),
-                version: Some(env!("CARGO_PKG_VERSION").into()),
-            }),
-            created: None,
-            tags: None,
-            tracks,
-            collections: (!collections.is_empty()).then_some(collections),
-            ext: Some(Map::from_iter([(
+        let doc = {
+            let mut v = Document::new("openanalysis".into(), "1.0".into(), tracks);
+            v.generator = Some({
+                let mut v = Generator::new("openanalysis-convert".into());
+                v.version = Some(env!("CARGO_PKG_VERSION").into());
+                v
+            });
+            v.collections = (!collections.is_empty()).then_some(collections);
+            v.ext = Some(Map::from_iter([(
                 EXT_KEY.to_string(),
                 Value::Object(dblock),
-            )])),
+            )]));
+            v
         };
         Ok(ReadOutcome {
             doc,
@@ -1424,6 +1418,7 @@ fn flatten<'a>(cs: &'a [Collection], prefix: &str, out: &mut Vec<FlatList<'a>>) 
             Collection::Playlist {
                 name, tracks, ext, ..
             } => out.push((format!("{prefix}{name}"), tracks, ext)),
+            _ => {}
         }
     }
 }
@@ -1757,7 +1752,8 @@ fn insert_track(tx: &rusqlite::Transaction, p: &Prepared, mid: i64) -> rusqlite:
                     ));
                 }
                 // Memory cues and fade points have no place in Mixxx.
-                (CueKind::Cue, _, None) => {}
+                // Also covers any cue kind a later spec adds.
+                _ => {}
             }
         }
     }

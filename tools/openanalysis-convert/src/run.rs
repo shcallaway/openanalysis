@@ -1,6 +1,6 @@
 //! The `convert` command: read, validate, write, read back, report.
 
-use crate::{adapter, ids, report, Adapter, Ctx, Note, ADAPTERS};
+use crate::{adapter, ids, report, waveform, Adapter, Ctx, Note, ADAPTERS};
 use openanalysis::{Document, Layout};
 use std::path::{Path, PathBuf};
 
@@ -92,11 +92,70 @@ fn check(doc: &Document, what: &str) -> Result<(), String> {
     ))
 }
 
+/// The absolute folder holding a file (the current folder for a bare file name).
+fn absolute_dir(parent: Option<&Path>) -> PathBuf {
+    let p = parent
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    std::fs::create_dir_all(p).ok();
+    std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf())
+}
+
+/// A document moved to another folder keeps reaching its waveform files: `path` is rewritten
+/// to the same bytes (spec section 10a), which is not a change of the track.
+fn keep_waveforms_reachable(doc: &mut Document, from: Option<&Path>, to: &Path) {
+    let Some(from) = from else { return };
+    if from == to {
+        return;
+    }
+    for t in &mut doc.tracks {
+        if let Some(b) = t.analysis.as_mut().and_then(|a| a.waveform_detail.as_mut()) {
+            let target = normalise(&from.join(&b.path));
+            b.path = waveform::relative(to, &target)
+                .to_string_lossy()
+                .replace('\\', "/");
+        }
+    }
+}
+
+fn normalise(p: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for c in p.components() {
+        match c {
+            std::path::Component::ParentDir => {
+                out.pop();
+            }
+            std::path::Component::CurDir => {}
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn scratch_dir() -> PathBuf {
+    std::env::temp_dir().join(format!("openanalysis-waveforms-{}", std::process::id()))
+}
+
 /// Runs one conversion. The report goes to `err`; `Err` means exit 1.
 pub fn run(o: &Options, err: &mut String) -> Result<(), String> {
+    let result = run_inner(o, err);
+    std::fs::remove_dir_all(scratch_dir()).ok();
+    result
+}
+
+fn run_inner(o: &Options, err: &mut String) -> Result<(), String> {
     let from = side("--from", &o.from, &o.input)?;
     let to = side("--to", &o.to, &o.output)?;
     let mut ctx = Ctx::new(o.audio_dir.clone());
+    // Stored waveform files: next to the document when it is the output, else in a scratch
+    // folder that lives for this run (an app format has no place for the files themselves).
+    let scratch = scratch_dir();
+    let out_dir = absolute_dir(o.output.parent());
+    ctx.waveform_dir = Some(if to.is_none() {
+        out_dir.clone()
+    } else {
+        scratch.join("read")
+    });
     let in_name = from.as_ref().map_or(OA, |a| a.name());
     let out_name = to.as_ref().map_or(OA, |a| a.name());
     err.push_str(&format!(
@@ -120,6 +179,14 @@ pub fn run(o: &Options, err: &mut String) -> Result<(), String> {
         }
         None => load_oa(&o.input)?,
     };
+    ctx.doc_dir = Some(if from.is_none() {
+        absolute_dir(o.input.parent())
+    } else {
+        ctx.waveform_dir.clone().unwrap_or_default()
+    });
+    if to.is_none() && from.is_none() {
+        keep_waveforms_reachable(&mut doc, ctx.doc_dir.as_deref(), &out_dir);
+    }
     if let Some(old) = &o.ids_from {
         let old = load_oa(old)?;
         let ext_key = from.as_ref().map(|a| a.ext_key());
@@ -151,6 +218,7 @@ pub fn run(o: &Options, err: &mut String) -> Result<(), String> {
                 usize::MAX,
                 err,
             );
+            ctx.waveform_dir = Some(scratch.join("back"));
             let mut back = a
                 .read(&o.output, &mut ctx)
                 .map_err(|e| format!("the written file cannot be read back: {e}"))?

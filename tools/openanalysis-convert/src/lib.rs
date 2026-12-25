@@ -14,6 +14,7 @@ mod run;
 pub mod serato;
 pub mod traktor;
 pub mod virtualdj;
+pub mod waveform;
 
 pub use probe::{Ctx, FileInfo, HeaderCase};
 pub use run::{run, Options};
