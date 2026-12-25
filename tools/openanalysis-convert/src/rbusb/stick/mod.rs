@@ -61,8 +61,14 @@ pub struct StickTrack {
     /// Cue points and loops, on Rekordbox's clock.
     pub cues: Vec<StickCue>,
     /// The beat grid on the `gapless-v1` timeline; the writer expands it to one entry per
-    /// beat once the audio's length is known. `None`: the track is written without a grid.
+    /// beat once the audio's length is known. `None`: the track is written without a grid
+    /// (unless [`StickTrack::beats`] is given).
     pub grid: Option<openanalysis::Grid>,
+    /// The beats exactly as the file stores them, on Rekordbox's clock. For callers that
+    /// already hold per-beat data (an analyzer, or a Rekordbox file being reproduced byte for
+    /// byte). When not empty, it is used instead of `grid` and `offset_secs` does not apply
+    /// to it.
+    pub beats: Vec<Beat>,
     /// Seconds Rekordbox's clock runs ahead of `gapless-v1` for this file (the decoder
     /// offset). Added to every grid and phrase time. Cue times are already on Rekordbox's
     /// clock.
@@ -71,10 +77,19 @@ pub struct StickTrack {
     pub phrases: Vec<StickPhrase>,
 }
 
-/// One phrase section: where it starts (`gapless-v1` seconds) and its PSSI kind.
+/// Where a phrase section starts.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum PhraseAt {
+    /// `gapless-v1` seconds; the writer finds the nearest beat.
+    Time(f64),
+    /// A 1-based beat number.
+    Beat(u16),
+}
+
+/// One phrase section: where it starts and its PSSI kind.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StickPhrase {
-    pub time_secs: f64,
+    pub at: PhraseAt,
     pub kind: u16,
 }
 

@@ -80,11 +80,14 @@ pub(super) fn export_track(
         duration_secs,
         waveforms,
     } = facts;
-    let beats = t
-        .grid
-        .as_ref()
-        .map(|g| super::expand_beats(g, t.offset_secs, duration_secs))
-        .unwrap_or_default();
+    let beats = if t.beats.is_empty() {
+        t.grid
+            .as_ref()
+            .map(|g| super::expand_beats(g, t.offset_secs, duration_secs))
+            .unwrap_or_default()
+    } else {
+        t.beats.clone()
+    };
     let has_grid = !beats.is_empty();
     let Waveforms {
         pwav,
@@ -110,17 +113,24 @@ pub(super) fn export_track(
     {
         let mut entries: Vec<crate::rbusb::anlz::PhraseEntry> = Vec::new();
         for p in &t.phrases {
-            let at = super::to_ms(p.time_secs + t.offset_secs);
-            // The beat the section starts on: the nearest grid beat.
-            let i = beats
-                .partition_point(|b| b.time_ms < at)
-                .min(beats.len() - 1);
-            let i = if i > 0 && at - beats[i - 1].time_ms < beats[i].time_ms.saturating_sub(at) {
-                i - 1
-            } else {
-                i
+            let beat = match p.at {
+                super::PhraseAt::Beat(b) => b,
+                super::PhraseAt::Time(secs) => {
+                    // The beat the section starts on: the nearest grid beat.
+                    let at = super::to_ms(secs + t.offset_secs);
+                    let i = beats
+                        .partition_point(|b| b.time_ms < at)
+                        .min(beats.len() - 1);
+                    let i = if i > 0
+                        && at - beats[i - 1].time_ms < beats[i].time_ms.saturating_sub(at)
+                    {
+                        i - 1
+                    } else {
+                        i
+                    };
+                    (i + 1).min(usize::from(u16::MAX)) as u16
+                }
             };
-            let beat = (i + 1).min(usize::from(u16::MAX)) as u16;
             if entries.last().is_none_or(|e| e.beat < beat) {
                 entries.push(crate::rbusb::anlz::PhraseEntry { beat, kind: p.kind });
             }

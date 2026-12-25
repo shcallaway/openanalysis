@@ -46,7 +46,7 @@ use openanalysis::{
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::Path;
-use stick::{StickCue, StickPhrase, StickPlaylist, StickSpec, StickTrack};
+use stick::{PhraseAt, StickCue, StickPhrase, StickPlaylist, StickSpec, StickTrack};
 
 pub struct RekordboxUsb;
 
@@ -214,7 +214,7 @@ fn prepare(
             p.segments
                 .iter()
                 .map(|s| StickPhrase {
-                    time_secs: s.time,
+                    at: PhraseAt::Time(s.time),
                     kind: kind_of(&s.label),
                 })
                 .collect()
@@ -267,6 +267,7 @@ fn prepare(
             audio_sha256: info.audio_sha256.clone(),
             cues,
             grid,
+            beats: Vec::new(),
             offset_secs,
             phrases,
         },
