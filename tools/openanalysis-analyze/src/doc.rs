@@ -158,12 +158,7 @@ pub fn mint_id(relative_path: &str, identity: &Identity) -> String {
 
 /// The version stamp an existing track carries, if any.
 pub fn stamped_version(track: &Track) -> Option<&str> {
-    track
-        .ext
-        .as_ref()?
-        .get(EXT_KEY)?
-        .get("version")?
-        .as_str()
+    track.ext.as_ref()?.get(EXT_KEY)?.get("version")?.as_str()
 }
 
 /// A track the analyzer has nothing to do for: same audio, analysed by this version.
@@ -312,14 +307,20 @@ pub fn build_track(
     let mut analysis = track.analysis.take().unwrap_or_default();
 
     // Grid and tempo.
-    let grid_ours = old_analysis.grid.as_ref().is_none_or(|g| is_ours(g.source.as_ref()));
+    let grid_ours = old_analysis
+        .grid
+        .as_ref()
+        .is_none_or(|g| is_ours(g.source.as_ref()));
     if grid_ours {
         analysis.grid = match (old_analysis.grid.as_ref(), new.grid) {
             (Some(o), Some(n)) if values_equal(o, &n) => Some(o.clone()),
             (_, n) => n,
         };
     }
-    let tempo_ours = old_analysis.tempo.as_ref().is_none_or(|t| is_ours(t.source.as_ref()));
+    let tempo_ours = old_analysis
+        .tempo
+        .as_ref()
+        .is_none_or(|t| is_ours(t.source.as_ref()));
     if tempo_ours && analysis.grid.is_none() {
         analysis.tempo = match (old_analysis.tempo.as_ref(), new.tempo) {
             (Some(o), Some(n)) if values_equal(o, &n) => Some(o.clone()),
@@ -330,7 +331,11 @@ pub fn build_track(
         analysis.tempo = None;
     }
     // Key.
-    if old_analysis.key.as_ref().is_none_or(|k| is_ours(k.source.as_ref())) {
+    if old_analysis
+        .key
+        .as_ref()
+        .is_none_or(|k| is_ours(k.source.as_ref()))
+    {
         analysis.key = match (old_analysis.key.as_ref(), new.key) {
             (Some(o), Some(n)) if values_equal(o, &n) => Some(o.clone()),
             (_, n) => n,

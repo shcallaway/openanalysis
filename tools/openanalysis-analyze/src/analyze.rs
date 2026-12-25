@@ -97,14 +97,24 @@ pub fn analyze_file(path: &Path, options: &AnalyzeOptions) -> Result<FileAnalysi
         return Err(Error::Decode("no audio decoded".into()));
     }
 
-    let offset_secs = f64::from(offset.samples) / f64::from(offset.sample_rate.unwrap_or(sample_rate));
+    let offset_secs =
+        f64::from(offset.samples) / f64::from(offset.sample_rate.unwrap_or(sample_rate));
     let decoded_secs = mono.len() as f64 / f64::from(sample_rate);
-    let duration = round6((decoded_secs - offset_secs).max(0.0));
+    // The length the file signals wins (spec section 4); else what is decoded after the
+    // start trimming, less any end padding symphonia leaves in.
+    let rate = f64::from(sample_rate);
+    let duration = round6(
+        offset
+            .length_secs
+            .or(offset.length_samples.map(|n| n as f64 / rate))
+            .unwrap_or(decoded_secs - offset_secs - f64::from(offset.end_trim) / rate)
+            .max(0.0),
+    );
 
     let chromaprint = if printer_ok && fingerprint_fed > 0 {
         printer.finish();
-        let compressed = rusty_chromaprint::FingerprintCompressor::from(&config)
-            .compress(printer.fingerprint());
+        let compressed =
+            rusty_chromaprint::FingerprintCompressor::from(&config).compress(printer.fingerprint());
         use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
         Some(Fingerprint {
             version: 2,

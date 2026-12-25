@@ -94,7 +94,11 @@ pub fn run(batch: &Batch) -> Result<Outcome, String> {
                 .map_err(|e| format!("cannot read {}: {e}", library.display()))?;
             let report = validate_str(&text, Layout::Library);
             if !report.is_valid() {
-                let first = report.errors.first().map(|e| e.to_string()).unwrap_or_default();
+                let first = report
+                    .errors
+                    .first()
+                    .map(|e| e.to_string())
+                    .unwrap_or_default();
                 return Err(format!(
                     "{} is not a valid library, so it is left alone: {first}",
                     library.display()
@@ -185,10 +189,15 @@ pub fn run(batch: &Batch) -> Result<Outcome, String> {
         let text = to_text(&document)?;
         let report = validate_str(&text, Layout::Library);
         if !report.is_valid() {
-            let first = report.errors.first().map(|e| e.to_string()).unwrap_or_default();
+            let first = report
+                .errors
+                .first()
+                .map(|e| e.to_string())
+                .unwrap_or_default();
             return Err(format!("internal error: the library is not valid: {first}"));
         }
-        write_atomic(library, text.as_bytes()).map_err(|e| format!("cannot write {}: {e}", library.display()))?;
+        write_atomic(library, text.as_bytes())
+            .map_err(|e| format!("cannot write {}: {e}", library.display()))?;
         if let Some(p) = &partial_path {
             let _ = fs::remove_file(p);
         }
@@ -266,14 +275,17 @@ fn discover(input: &Path) -> Result<(PathBuf, Vec<Job>), String> {
     let mut jobs = Vec::new();
     let mut stack = vec![input.to_path_buf()];
     while let Some(dir) = stack.pop() {
-        let entries = fs::read_dir(&dir).map_err(|e| format!("cannot read {}: {e}", dir.display()))?;
+        let entries =
+            fs::read_dir(&dir).map_err(|e| format!("cannot read {}: {e}", dir.display()))?;
         for entry in entries {
             let entry = entry.map_err(|e| e.to_string())?;
             let name = entry.file_name().to_string_lossy().into_owned();
             if name.starts_with('.') {
                 continue;
             }
-            let Ok(kind) = entry.file_type() else { continue };
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
             let path = entry.path();
             if kind.is_dir() {
                 stack.push(path);
@@ -368,7 +380,9 @@ fn process(job: &Job, ctx: &Context<'_>) -> (String, FileReport, Option<Track>) 
                 .unwrap_or_default();
             return done(
                 Status::Skipped,
-                Some(format!("existing sidecar is not valid, left alone: {first}")),
+                Some(format!(
+                    "existing sidecar is not valid, left alone: {first}"
+                )),
                 None,
             );
         }
@@ -438,7 +452,9 @@ fn process(job: &Job, ctx: &Context<'_>) -> (String, FileReport, Option<Track>) 
             .unwrap_or_default();
         return done(
             Status::Failed,
-            Some(format!("internal error: the document is not valid: {first}")),
+            Some(format!(
+                "internal error: the document is not valid: {first}"
+            )),
             None,
         );
     }
@@ -447,7 +463,11 @@ fn process(job: &Job, ctx: &Context<'_>) -> (String, FileReport, Option<Track>) 
     }
     match write_atomic(&sidecar, text.as_bytes()) {
         Ok(()) => done(Status::Written, None, None),
-        Err(e) => done(Status::Failed, Some(format!("cannot write sidecar: {e}")), None),
+        Err(e) => done(
+            Status::Failed,
+            Some(format!("cannot write sidecar: {e}")),
+            None,
+        ),
     }
 }
 

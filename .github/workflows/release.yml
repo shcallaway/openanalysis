@@ -41,10 +41,10 @@ jobs:
         run: pip install ziglang cargo-zigbuild
       - name: Build (zig, static musl)
         if: matrix.zig
-        run: cargo zigbuild --release --locked -p openanalysis-cli --target ${{ matrix.target }}
+        run: cargo zigbuild --release --locked -p openanalysis-cli -p openanalysis-analyze --target ${{ matrix.target }}
       - name: Build
         if: "!matrix.zig"
-        run: cargo build --release --locked -p openanalysis-cli --target ${{ matrix.target }}
+        run: cargo build --release --locked -p openanalysis-cli -p openanalysis-analyze --target ${{ matrix.target }}
       - name: Package
         shell: bash
         run: |
@@ -52,7 +52,7 @@ jobs:
           mkdir "$name"
           ext=""
           [ "${{ matrix.os }}" = "windows-latest" ] && ext=".exe"
-          cp "target/${{ matrix.target }}/release/openanalysis$ext" "$name/"
+          cp "target/${{ matrix.target }}/release/openanalysis$ext" "target/${{ matrix.target }}/release/openanalysis-analyze$ext" "$name/"
           cp README.md LICENSE LICENSE-APACHE "$name/"
           if [ -n "$ext" ]; then
             7z a "$name.zip" "$name" >/dev/null
@@ -130,7 +130,7 @@ jobs:
         id: oidc
         continue-on-error: true
         uses: rust-lang/crates-io-auth-action@v1
-      - name: Publish openanalysis, then openanalysis-convert (skips versions already published)
+      - name: Publish openanalysis, then openanalysis-convert and openanalysis-analyze (skips versions already published)
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.oidc.outputs.token || secrets.CRATES_IO_TOKEN }}
         run: |
@@ -140,7 +140,7 @@ jobs:
             exit 1
           fi
           version="${TAG#v}"
-          for crate in openanalysis openanalysis-convert; do
+          for crate in openanalysis openanalysis-convert openanalysis-analyze; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "https://crates.io/api/v1/crates/$crate/$version" -A "openanalysis-release (github.com/shcallaway/openanalysis)")
             if [ "$code" = "200" ]; then
               echo "$crate $version is already on crates.io; skipping"

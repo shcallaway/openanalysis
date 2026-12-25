@@ -63,7 +63,9 @@ impl Yin {
         for (x, y) in self.spec_a.iter_mut().zip(&self.spec_b) {
             *x = x.conj() * y;
         }
-        self.inverse.process(&mut self.spec_a, &mut self.corr).ok()?;
+        self.inverse
+            .process(&mut self.spec_a, &mut self.corr)
+            .ok()?;
         let scale = 1.0 / self.fft_len as f32;
         // Running energy of frame[tau .. tau + WINDOW].
         let mut e_tau = e0;
@@ -99,9 +101,8 @@ impl Yin {
             }
             tau += 1;
         }
-        let tau = pick.or_else(|| {
-            (tau_min..WINDOW - 1).min_by(|&x, &y| cmnd[x].total_cmp(&cmnd[y]))
-        })?;
+        let tau =
+            pick.or_else(|| (tau_min..WINDOW - 1).min_by(|&x, &y| cmnd[x].total_cmp(&cmnd[y])))?;
         let (y0, y1, y2) = (cmnd[tau - 1], cmnd[tau], cmnd[tau + 1]);
         let denom = y0 - 2.0 * y1 + y2;
         let shift = if denom.abs() > f32::EPSILON {

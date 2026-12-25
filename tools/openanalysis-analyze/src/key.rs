@@ -143,7 +143,6 @@ pub(crate) fn pick_key(chroma: &[f64; 12]) -> (Option<String>, Option<f64>, Opti
     )
 }
 
-
 /// The 24 canonical spellings of spec section 7, indexed by pitch class.
 const MAJOR_CANON: [&str; 12] = [
     "C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B",
@@ -290,7 +289,8 @@ mod spectral {
             if self.filled < size {
                 return Ok(());
             }
-            for ((input, sample), window) in self.input.iter_mut().zip(&self.samples).zip(&self.window)
+            for ((input, sample), window) in
+                self.input.iter_mut().zip(&self.samples).zip(&self.window)
             {
                 *input = sample * window;
             }
@@ -329,7 +329,8 @@ mod spectral {
                 // integer overtones before testing independent pitch-class support.
                 if peaks[..index].iter().any(|&(lower, _)| {
                     let ratio = hz / lower;
-                    (2.0..=8.0).contains(&ratio.round()) && (ratio / ratio.round() - 1.0).abs() < 0.015
+                    (2.0..=8.0).contains(&ratio.round())
+                        && (ratio / ratio.round() - 1.0).abs() < 0.015
                 }) {
                     continue;
                 }
@@ -378,5 +379,4 @@ mod spectral {
                 .then_some(&self.chroma)
         }
     }
-
 }

@@ -23,13 +23,22 @@ const MP3_DECODER_DELAY: u32 = 529;
 const MAX_MOOV_BYTES: u64 = 64 * 1024 * 1024;
 
 /// The offset for one file.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Offset {
     /// Samples, at the file's own sample rate.
     pub samples: u32,
     /// A sample rate the container itself states (the MP4 media timescale), for
     /// callers that have no `sample_rate_hz` for the track.
     pub sample_rate: Option<u32>,
+    /// The timeline's length in seconds when the file signals one (spec section 4:
+    /// an edit list, an `iTunSMPB` valid-sample count). `None`: take the decoded length.
+    pub length_secs: Option<f64>,
+    /// The same length in samples at the stream's own rate (MP3 `iTunSMPB`), when the file
+    /// signals it that way.
+    pub length_samples: Option<u64>,
+    /// Samples the spec removes at the end that symphonia leaves in (the padding of a LAME
+    /// extension symphonia ignores, less the decoder delay).
+    pub end_trim: u32,
     /// Which row of the P0b table applied, for the import log.
     pub class: &'static str,
 }
@@ -39,6 +48,9 @@ impl Offset {
         Offset {
             samples: 0,
             sample_rate: None,
+            length_secs: None,
+            length_samples: None,
+            end_trim: 0,
             class,
         }
     }
@@ -101,7 +113,7 @@ fn lame_crc(bytes: &[u8]) -> u16 {
 
 /// The priming value of an `iTunSMPB` comment in an MP3's ID3v2 tag, as iTunes
 /// writes it (latin-1, UTF-8 or UTF-16 text): the second hex value.
-fn id3_itunsmpb_priming(id3: &[u8]) -> Option<u32> {
+fn id3_itunsmpb(id3: &[u8]) -> Option<(u32, Option<u64>)> {
     let ascii = b"iTunSMPB";
     let wide: Vec<u8> = ascii.iter().flat_map(|&b| [b, 0]).collect();
     let after = match id3.windows(ascii.len()).position(|w| w == ascii) {
@@ -114,20 +126,29 @@ fn id3_itunsmpb_priming(id3: &[u8]) -> Option<u32> {
         .filter(|b| b.is_ascii_hexdigit() || **b == b' ')
         .map(|&b| char::from(b))
         .collect();
-    u32::from_str_radix(text.split_whitespace().nth(1)?, 16).ok()
+    let mut fields = text.split_whitespace();
+    let priming = u32::from_str_radix(fields.nth(1)?, 16).ok()?;
+    let valid = fields.nth(1).and_then(|v| u64::from_str_radix(v, 16).ok());
+    Some((priming, valid))
 }
 
 /// No LAME extension the spec trusts: an ID3 `iTunSMPB` gives the priming, else 529.
 fn mp3_untagged(id3: &[u8], class: &'static str) -> Offset {
-    match id3_itunsmpb_priming(id3) {
-        Some(priming) => Offset {
+    match id3_itunsmpb(id3) {
+        Some((priming, valid)) => Offset {
             samples: priming + MP3_DECODER_DELAY,
             sample_rate: None,
+            length_secs: None,
+            length_samples: valid,
+            end_trim: 0,
             class: "mp3 with ID3 iTunSMPB",
         },
         None => Offset {
             samples: MP3_DECODER_DELAY,
             sample_rate: None,
+            length_secs: None,
+            length_samples: None,
+            end_trim: 0,
             class,
         },
     }
@@ -219,9 +240,14 @@ fn mp3_offset(f: &mut File, start: u64, len: u64) -> Result<Offset> {
             if lame_like || crc_ok {
                 let d = &ext[LAME_DELAY_AT..LAME_DELAY_AT + 2];
                 let delay = (u32::from(d[0]) << 4) | (u32::from(d[1]) >> 4);
+                let padding = (u32::from(ext[LAME_DELAY_AT + 1] & 0x0f) << 8)
+                    | u32::from(ext[LAME_DELAY_AT + 2]);
                 return Ok(Offset {
                     samples: delay + MP3_DECODER_DELAY,
                     sample_rate: None,
+                    length_secs: None,
+                    length_samples: None,
+                    end_trim: padding.saturating_sub(MP3_DECODER_DELAY),
                     class: "mp3, LAME extension symphonia ignores",
                 });
             }
@@ -359,6 +385,16 @@ fn mp4_offset(f: &mut File, len: u64) -> Result<Offset> {
     // First audio track: its media timescale and edit list.
     let mut timescale: Option<u32> = None;
     let mut elst_priming: Option<u64> = None; // media_time of the first non-empty edit
+    let mut elst_length: Option<u64> = None; // its segment_duration, in movie timescale units
+    let mut movie_timescale: Option<u32> = None;
+    if let Some((mv, _)) = find(&moov, 0, moov.len(), b"mvhd") {
+        let version = moov.get(mv).copied().unwrap_or(0);
+        movie_timescale = if version == 1 {
+            be32(&moov, mv + 20)
+        } else {
+            be32(&moov, mv + 12)
+        };
+    }
     let mut has_elst = false;
     for (kind, from, stop) in children(&moov, 0, moov.len()) {
         if &kind != b"trak" {
@@ -401,6 +437,11 @@ fn mp4_offset(f: &mut File, len: u64) -> Result<Offset> {
                     };
                     if media_time >= 0 {
                         elst_priming = Some(media_time as u64);
+                        elst_length = if version == 1 {
+                            be64(&moov, at)
+                        } else {
+                            be32(&moov, at).map(u64::from)
+                        };
                         break;
                     }
                 }
@@ -414,28 +455,45 @@ fn mp4_offset(f: &mut File, len: u64) -> Result<Offset> {
             (Some(t), Some(_)) => u32::try_from(t).unwrap_or(0),
             _ => 0,
         };
+        let length_secs = match (elst_length, movie_timescale) {
+            (Some(len), Some(ts)) if ts > 0 => Some(len as f64 / f64::from(ts)),
+            _ => None,
+        };
         return Ok(Offset {
             samples,
             sample_rate: timescale,
+            length_secs,
+            length_samples: None,
+            end_trim: 0,
             class: "m4a, edit list",
         });
     }
-    if let Some(samples) = itunsmpb_priming(&moov) {
+    if let Some((samples, valid)) = itunsmpb(&moov) {
+        let length_secs = match (valid, timescale) {
+            (Some(v), Some(ts)) if ts > 0 => Some(v as f64 / f64::from(ts)),
+            _ => None,
+        };
         return Ok(Offset {
             samples,
             sample_rate: timescale,
+            length_secs,
+            length_samples: None,
+            end_trim: 0,
             class: "m4a, iTunSMPB",
         });
     }
     Ok(Offset {
         samples: 0,
         sample_rate: timescale,
+        length_secs: None,
+        length_samples: None,
+        end_trim: 0,
         class: "m4a, no priming signalled",
     })
 }
 
-/// The priming field of `iTunSMPB` (the second hex value of its text).
-fn itunsmpb_priming(moov: &[u8]) -> Option<u32> {
+/// The priming and valid-sample fields of `iTunSMPB` (the second and fourth hex values).
+fn itunsmpb(moov: &[u8]) -> Option<(u32, Option<u64>)> {
     let name = b"iTunSMPB";
     let at = moov.windows(name.len()).position(|w| w == name)?;
     let rest = &moov[at..];
@@ -445,8 +503,10 @@ fn itunsmpb_priming(moov: &[u8]) -> Option<u32> {
     let text_from = data + 4 + 8;
     let text_to = (data - 4 + size).min(rest.len());
     let text = std::str::from_utf8(rest.get(text_from..text_to)?).ok()?;
-    let priming = text.split_whitespace().nth(1)?;
-    u32::from_str_radix(priming, 16).ok()
+    let mut fields = text.split_whitespace();
+    let priming = u32::from_str_radix(fields.nth(1)?, 16).ok()?;
+    let valid = fields.nth(1).and_then(|v| u64::from_str_radix(v, 16).ok());
+    Some((priming, valid))
 }
 
 /// The spec's `audio.container` value for the file at `path`, from its bytes.
