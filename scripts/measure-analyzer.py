@@ -134,7 +134,7 @@ TEMPO = re.compile(r"<TEMPO\s([^>]*?)/?>")
 
 
 def load_reference(path: Path) -> dict[str, RefTrack]:
-    """Collection tracks by the file stem of their `Location`, from the export's COLLECTION section."""
+    """Collection tracks by the file stem of their `Location`."""
     text = path.read_text(encoding="utf-8")
     start = text.index("<COLLECTION")
     end = text.index("</COLLECTION>")
