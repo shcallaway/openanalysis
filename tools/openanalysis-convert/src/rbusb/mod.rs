@@ -315,6 +315,7 @@ fn playlists(
                     .cloned()
                     .collect(),
             }),
+            _ => {}
         }
     }
 }
@@ -614,17 +615,19 @@ fn read_track(
         });
     }
     let tempo =
-        (grid.is_none() && row.tempo > 0 && (2000..=99_900).contains(&row.tempo)).then(|| Tempo {
-            bpm: f64::from(row.tempo) / 100.0,
-            source: Some(source(&app)),
+        (grid.is_none() && row.tempo > 0 && (2000..=99_900).contains(&row.tempo)).then(|| {
+            let mut v = Tempo::new(f64::from(row.tempo) / 100.0);
+            v.source = Some(source(&app));
+            v
         });
     let key = names
         .keys
         .get(&row.key_id)
         .and_then(|k| parse_key(k))
-        .map(|k| Key {
-            value: k,
-            source: Some(source(&app)),
+        .map(|k| {
+            let mut v = Key::new(k);
+            v.source = Some(source(&app));
+            v
         });
 
     let phrases = a.phrases.as_ref().and_then(|(mood, _, _, entries)| {
@@ -635,15 +638,13 @@ fn read_track(
             };
             let time = secs(b.time_ms).max(0.0);
             if segs.last().is_none_or(|s| s.time < time) {
-                segs.push(PhraseSegment {
-                    time,
-                    label: label_of(*mood, *kind).into(),
-                });
+                segs.push(PhraseSegment::new(time, label_of(*mood, *kind).into()));
             }
         }
-        (!segs.is_empty()).then(|| Phrases {
-            segments: segs,
-            source: Some(source(&app)),
+        (!segs.is_empty()).then(|| {
+            let mut v = Phrases::new(segs);
+            v.source = Some(source(&app));
+            v
         })
     });
 
@@ -672,62 +673,58 @@ fn read_track(
                 continue;
             }
         }
-        cues.push(Cue {
-            kind: if is_loop { CueKind::Loop } else { CueKind::Cue },
-            time,
-            end,
-            slot,
-            role: None,
-            name: (!name.is_empty()).then_some(name),
-            color: rgb_text(rgb),
-            source: Some(source(&app)),
-            ext: None,
+        cues.push({
+            let mut v = Cue::new(if is_loop { CueKind::Loop } else { CueKind::Cue }, time);
+            v.end = end;
+            v.slot = slot;
+            v.name = (!name.is_empty()).then_some(name);
+            v.color = rgb_text(rgb);
+            v.source = Some(source(&app));
+            v
         });
     }
 
-    let md = Metadata {
-        title,
-        artists: names.artists.get(&row.artist_id).map(|a| vec![a.clone()]),
-        album: names.albums.get(&row.album_id).cloned(),
-        genres: names.genres.get(&row.genre_id).map(|g| vec![g.clone()]),
-        year: (row.year > 0).then_some(u32::from(row.year)),
-        track_number: (row.track_number > 0).then_some(row.track_number),
-        disc_number: (row.disc_number > 0).then_some(u32::from(row.disc_number)),
-        comment: text(&row.comment),
-        date_added: parse_date_added(&row.date_added.text),
-        play_count: (row.play_count > 0).then_some(u64::from(row.play_count)),
-        ..Default::default()
+    let md = {
+        let mut v = Metadata::default();
+        v.title = title;
+        v.artists = names.artists.get(&row.artist_id).map(|a| vec![a.clone()]);
+        v.album = names.albums.get(&row.album_id).cloned();
+        v.genres = names.genres.get(&row.genre_id).map(|g| vec![g.clone()]);
+        v.year = (row.year > 0).then_some(u32::from(row.year));
+        v.track_number = (row.track_number > 0).then_some(row.track_number);
+        v.disc_number = (row.disc_number > 0).then_some(u32::from(row.disc_number));
+        v.comment = text(&row.comment);
+        v.date_added = parse_date_added(&row.date_added.text);
+        v.play_count = (row.play_count > 0).then_some(u64::from(row.play_count));
+        v
     };
     let has_analysis = grid.is_some() || tempo.is_some() || key.is_some() || phrases.is_some();
-    Ok(Track {
-        id: ids::new_id(),
-        updated: None,
-        identity: Identity {
-            audio_sha256: info.audio_sha256.clone(),
-            file_sha256: info.file_sha256.clone(),
-            size_bytes: Some(info.size_bytes),
-            chromaprint: None,
-            isrc: None,
-            musicbrainz_recording_id: None,
-            path_hints: Some(vec![audio_path.to_string_lossy().into_owned()]),
-        },
-        audio: Some(Audio {
-            container: Some(info.container.into()),
-            sample_rate: Some(rate),
-            channels: None,
-            duration: None,
-            timeline: "gapless-v1".into(),
-        }),
-        metadata: Some(md),
-        analysis: has_analysis.then(|| Analysis {
-            grid,
-            tempo,
-            key,
-            phrases,
-            ..Default::default()
-        }),
-        cues: (!cues.is_empty()).then_some(cues),
-        ext: None,
+    Ok({
+        let mut v = Track::new(ids::new_id(), {
+            let mut v = Identity::default();
+            v.audio_sha256 = info.audio_sha256.clone();
+            v.file_sha256 = info.file_sha256.clone();
+            v.size_bytes = Some(info.size_bytes);
+            v.path_hints = Some(vec![audio_path.to_string_lossy().into_owned()]);
+            v
+        });
+        v.audio = Some({
+            let mut v = Audio::new("gapless-v1".into());
+            v.container = Some(info.container.into());
+            v.sample_rate = Some(rate);
+            v
+        });
+        v.metadata = Some(md);
+        v.analysis = has_analysis.then(|| {
+            let mut v = Analysis::default();
+            v.grid = grid;
+            v.tempo = tempo;
+            v.key = key;
+            v.phrases = phrases;
+            v
+        });
+        v.cues = (!cues.is_empty()).then_some(cues);
+        v
     })
 }
 
@@ -774,12 +771,11 @@ fn collections(
         for r in children.get(&parent).into_iter().flatten() {
             let name = r.name.text.clone();
             if r.is_folder {
-                out.push(Collection::Folder {
-                    id: ids::new_id(),
+                out.push(Collection::folder(
+                    ids::new_id(),
                     name,
-                    children: walk(r.id, depth + 1, children, entries, by_pdb_id, dropped),
-                    ext: None,
-                });
+                    walk(r.id, depth + 1, children, entries, by_pdb_id, dropped),
+                ));
             } else {
                 let mut tracks = Vec::new();
                 for e in entries.get(&r.id).into_iter().flatten() {
@@ -788,12 +784,7 @@ fn collections(
                         None => *dropped += 1,
                     }
                 }
-                out.push(Collection::Playlist {
-                    id: ids::new_id(),
-                    name,
-                    tracks,
-                    ext: None,
-                });
+                out.push(Collection::playlist(ids::new_id(), name, tracks));
             }
         }
         out
@@ -838,19 +829,15 @@ fn read_stick(input: &Path, ctx: &mut Ctx) -> Result<ReadOutcome, String> {
             why: format!("{dropped} entries point at skipped tracks: dropped"),
         });
     }
-    let doc = Document {
-        schema: None,
-        format: "openanalysis".into(),
-        version: "1.0".into(),
-        generator: Some(Generator {
-            name: "openanalysis-convert".into(),
-            version: Some(env!("CARGO_PKG_VERSION").into()),
-        }),
-        created: None,
-        tags: None,
-        tracks,
-        collections: (!cols.is_empty()).then_some(cols),
-        ext: None,
+    let doc = {
+        let mut v = Document::new("openanalysis".into(), "1.0".into(), tracks);
+        v.generator = Some({
+            let mut v = Generator::new("openanalysis-convert".into());
+            v.version = Some(env!("CARGO_PKG_VERSION").into());
+            v
+        });
+        v.collections = (!cols.is_empty()).then_some(cols);
+        v
     };
     Ok(ReadOutcome {
         doc,

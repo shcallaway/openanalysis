@@ -2,9 +2,9 @@
 
 All notable changes to the specification. Format: [Keep a Changelog](https://keepachangelog.com/), versioning: see `VERSIONING.md`.
 
-## 1.1.0 (draft, proposed)
+## 1.1.0 (Dec 25 2026)
 
-Not released. Proposal and rationale: `spec/proposals/waveform-detail.md`.
+Adopted the detail waveform with its defaults: peak values, no compression.
 
 ### Added
 

@@ -364,11 +364,11 @@ impl<'a, 'i> Attrs<'a, 'i> {
 }
 
 pub(crate) fn source(app_version: &Option<String>) -> Source {
-    Source {
-        method: "import".into(),
-        app: Some("rekordbox".into()),
-        app_version: app_version.clone(),
-        at: None,
+    {
+        let mut v = Source::new("import".into());
+        v.app = Some("rekordbox".into());
+        v.app_version = app_version.clone();
+        v
     }
 }
 
@@ -472,20 +472,21 @@ pub(crate) fn build_grid(
         .map(|m| {
             let over = (m.meter != prev).then_some(m.meter);
             prev = m.meter;
-            GridMarker {
-                time: m.time,
-                beats_to_next: m.beats_to_next,
-                bpm: m.bpm,
-                bar_beat: (m.bar_beat != 1).then_some(m.bar_beat),
-                beats_per_bar: over,
+            {
+                let mut v = GridMarker::new(m.time);
+                v.beats_to_next = m.beats_to_next;
+                v.bpm = m.bpm;
+                v.bar_beat = (m.bar_beat != 1).then_some(m.bar_beat);
+                v.beats_per_bar = over;
+                v
             }
         })
         .collect();
-    Some(Grid {
-        markers,
-        beats_per_bar: (first_meter != 4).then_some(first_meter),
-        locked: None,
-        source: Some(source(app)),
+    Some({
+        let mut v = Grid::new(markers);
+        v.beats_per_bar = (first_meter != 4).then_some(first_meter);
+        v.source = Some(source(app));
+        v
     })
 }
 
@@ -532,29 +533,30 @@ fn read_track(
             r.map(|v| (v as u32 * 51).to_string())
         })
         .flatten();
-    let md = Metadata {
-        title: a.text("Name"),
-        artists: artist.map(|s| vec![s]),
-        remixers: remixer.map(|s| vec![s]),
-        album: a.text("Album"),
-        genres: genre.map(|s| vec![s]),
-        label: a.text("Label"),
-        year: year.as_ref().and_then(|y| y.0),
-        release_date: year.and_then(|y| y.1),
-        track_number: tn.and_then(|p| p.0),
-        track_total: tn.and_then(|p| p.1),
-        disc_number: disc.and_then(|p| p.0),
-        disc_total: disc.and_then(|p| p.1),
-        comment: a.text("Comments"),
-        rating,
-        color: a.get("Colour", parse_colour, |c| colour_text(c)),
-        date_added: a.get("DateAdded", parse_date_added, |d| Some(d[..10].to_string())),
-        play_count: a.get(
+    let md = {
+        let mut v = Metadata::default();
+        v.title = a.text("Name");
+        v.artists = artist.map(|s| vec![s]);
+        v.remixers = remixer.map(|s| vec![s]);
+        v.album = a.text("Album");
+        v.genres = genre.map(|s| vec![s]);
+        v.label = a.text("Label");
+        v.year = year.as_ref().and_then(|y| y.0);
+        v.release_date = year.and_then(|y| y.1);
+        v.track_number = tn.and_then(|p| p.0);
+        v.track_total = tn.and_then(|p| p.1);
+        v.disc_number = disc.and_then(|p| p.0);
+        v.disc_total = disc.and_then(|p| p.1);
+        v.comment = a.text("Comments");
+        v.rating = rating;
+        v.color = a.get("Colour", parse_colour, |c| colour_text(c));
+        v.date_added = a.get("DateAdded", parse_date_added, |d| Some(d[..10].to_string()));
+        v.play_count = a.get(
             "PlayCount",
             |s| s.trim().parse::<u64>().ok(),
             |v| Some(v.to_string()),
-        ),
-        ..Default::default()
+        );
+        v
     };
     let key = a.get("Tonality", parse_key, |k| key_text(k));
     let avg = {
@@ -602,9 +604,10 @@ fn read_track(
         .and_then(|g| openanalysis::grid::display_bpm(g, None))
         .map(|b| format!("{b:.2}"));
     let tempo = match (&grid, avg.map(|s| (s, s.trim().parse::<f64>().ok()))) {
-        (None, Some((_, Some(b)))) if (20.0..=999.0).contains(&b) => Some(Tempo {
-            bpm: b,
-            source: Some(source(app)),
+        (None, Some((_, Some(b)))) if (20.0..=999.0).contains(&b) => Some({
+            let mut v = Tempo::new(b);
+            v.source = Some(source(app));
+            v
         }),
         // With a grid, AverageBpm is the grid's own display tempo: the writer derives it again.
         (Some(_), Some((s, _))) if derived_avg.as_deref() == Some(s) => None,
@@ -653,37 +656,36 @@ fn read_track(
         ext.insert(EXT_KEY.into(), Value::Object(block));
     }
     let has_analysis = grid.is_some() || tempo.is_some() || key.is_some();
-    let t = Track {
-        id: ids::new_id(),
-        updated: None,
-        identity: Identity {
-            audio_sha256: info.audio_sha256.clone(),
-            file_sha256: info.file_sha256.clone(),
-            size_bytes: Some(info.size_bytes),
-            chromaprint: None,
-            isrc: None,
-            musicbrainz_recording_id: None,
-            path_hints: Some(vec![file_url_to_path(loc).to_string_lossy().into_owned()]),
-        },
-        audio: Some(Audio {
-            container: Some(info.container.into()),
-            sample_rate: rate,
-            channels: None,
-            duration: None,
-            timeline: "gapless-v1".into(),
-        }),
-        metadata: Some(md),
-        analysis: has_analysis.then(|| Analysis {
-            grid,
-            tempo,
-            key: key.map(|k| Key {
-                value: k,
-                source: Some(source(app)),
-            }),
-            ..Default::default()
-        }),
-        cues: (!cues.is_empty()).then_some(cues),
-        ext: (!ext.is_empty()).then_some(ext),
+    let t = {
+        let mut v = Track::new(ids::new_id(), {
+            let mut v = Identity::default();
+            v.audio_sha256 = info.audio_sha256.clone();
+            v.file_sha256 = info.file_sha256.clone();
+            v.size_bytes = Some(info.size_bytes);
+            v.path_hints = Some(vec![file_url_to_path(loc).to_string_lossy().into_owned()]);
+            v
+        });
+        v.audio = Some({
+            let mut v = Audio::new("gapless-v1".into());
+            v.container = Some(info.container.into());
+            v.sample_rate = rate;
+            v
+        });
+        v.metadata = Some(md);
+        v.analysis = has_analysis.then(|| {
+            let mut v = Analysis::default();
+            v.grid = grid;
+            v.tempo = tempo;
+            v.key = key.map(|k| {
+                let mut v = Key::new(k);
+                v.source = Some(source(app));
+                v
+            });
+            v
+        });
+        v.cues = (!cues.is_empty()).then_some(cues);
+        v.ext = (!ext.is_empty()).then_some(ext);
+        v
     };
     Ok((t, track_id))
 }
@@ -744,24 +746,24 @@ fn read_cue(c: Node, case: HeaderCase, rate: u32, app: &Option<String>) -> Resul
             extra.insert(a.name().into(), a.value().into());
         }
     }
-    Ok(Cue {
-        kind: if is_loop { CueKind::Loop } else { CueKind::Cue },
-        time,
-        end: if is_loop { end } else { None },
-        slot: (num >= 0).then_some(num as u32),
-        role: if is_loop {
+    Ok({
+        let mut v = Cue::new(if is_loop { CueKind::Loop } else { CueKind::Cue }, time);
+        v.end = if is_loop { end } else { None };
+        v.slot = (num >= 0).then_some(num as u32);
+        v.role = if is_loop {
             None
         } else {
             role.map(String::from)
-        },
-        name: c
+        };
+        v.name = c
             .attribute("Name")
             .filter(|s| !s.is_empty())
-            .map(String::from),
-        color: parse_rgb(c),
-        source: Some(source(app)),
-        ext: (!extra.is_empty())
-            .then(|| Map::from_iter([(EXT_KEY.to_string(), Value::Object(extra))])),
+            .map(String::from);
+        v.color = parse_rgb(c);
+        v.source = Some(source(app));
+        v.ext = (!extra.is_empty())
+            .then(|| Map::from_iter([(EXT_KEY.to_string(), Value::Object(extra))]));
+        v
     })
 }
 
@@ -776,12 +778,11 @@ fn read_nodes(
         let name = n.attribute("Name").unwrap_or("").to_string();
         let id = ids::new_id();
         if n.attribute("Type") == Some("0") {
-            out.push(Collection::Folder {
+            out.push(Collection::folder(
                 id,
                 name,
-                children: read_nodes(n, by_key, by_loc, dropped),
-                ext: None,
-            });
+                read_nodes(n, by_key, by_loc, dropped),
+            ));
         } else {
             let by_location = n.attribute("KeyType") == Some("1");
             let mut tracks = Vec::new();
@@ -799,12 +800,7 @@ fn read_nodes(
                     None => *dropped += 1,
                 }
             }
-            out.push(Collection::Playlist {
-                id,
-                name,
-                tracks,
-                ext: None,
-            });
+            out.push(Collection::playlist(id, name, tracks));
         }
     }
     out
@@ -894,20 +890,17 @@ impl Adapter for RekordboxXml {
         if let Some(v) = root.attribute("Version") {
             block.insert("version".into(), v.into());
         }
-        let doc = Document {
-            schema: None,
-            format: "openanalysis".into(),
-            version: "1.0".into(),
-            generator: Some(Generator {
-                name: "openanalysis-convert".into(),
-                version: Some(env!("CARGO_PKG_VERSION").into()),
-            }),
-            created: None,
-            tags: None,
-            tracks,
-            collections: (!collections.is_empty()).then_some(collections),
-            ext: (!block.is_empty())
-                .then(|| Map::from_iter([(EXT_KEY.to_string(), Value::Object(block))])),
+        let doc = {
+            let mut v = Document::new("openanalysis".into(), "1.0".into(), tracks);
+            v.generator = Some({
+                let mut v = Generator::new("openanalysis-convert".into());
+                v.version = Some(env!("CARGO_PKG_VERSION").into());
+                v
+            });
+            v.collections = (!collections.is_empty()).then_some(collections);
+            v.ext = (!block.is_empty())
+                .then(|| Map::from_iter([(EXT_KEY.to_string(), Value::Object(block))]));
+            v
         };
         Ok(ReadOutcome {
             doc,
@@ -1226,6 +1219,7 @@ fn nodes_xml(cs: &[Collection], keys: &HashMap<&str, u64>, depth: usize, out: &m
                 }
                 out.push(format!("{pad}</NODE>"));
             }
+            _ => {}
         }
     }
 }

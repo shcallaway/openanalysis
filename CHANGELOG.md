@@ -9,6 +9,9 @@
 
 ## Unreleased
 
+- **Specification 1.1:** the detail waveform, `analysis.waveform_detail` (spec section 10a): 150 points per second, four bands (`all`, `low`, `mid`, `high`), peak amplitude on a linear byte scale, stored uncompressed as a binary file next to the document and tied to the audio by `audio_sha256`. Optional; every 1.0 document stays valid. Vector `click-44k.flac.oa.waveform`, produced by `vectors/waveform.py`, never by a crate that reads audio.
+- **Breaking, `openanalysis`:** the public model structs and enums are `#[non_exhaustive]`, so a later additive spec field is not a breaking change. Build them with `Type::new(required fields)` (or `Default`) and set the optional fields on the result; `Collection::folder`, `Collection::playlist` and `with_ext` build collections, and `Collection::name` and `is_folder` read them. Matches on `Collection`, `CueKind` need a wildcard arm.
+
 ## v2.0.0 — 2026-12-25
 
 - **Removed `openanalysis-waveform`** (1.3.0 is yanked on crates.io). Analysis, including audio decoding and waveform computation, is out of scope for now; see ARCHITECTURE.md.

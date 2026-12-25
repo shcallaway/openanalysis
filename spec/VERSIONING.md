@@ -19,7 +19,7 @@ The specification is versioned `MAJOR.MINOR.PATCH` (SemVer). A document's `versi
 - Core objects set `additionalProperties: false` at their own version. The only place free-form data is allowed is `ext`.
 - A validator checks a newer-minor document against the newest schema it knows with the same major version, and reports unknown fields as warnings instead of failures. The reference validator implements this.
 - Schema `$id`s are stable: `https://openanalysis.dev/schema/<MAJOR>.<MINOR>/<name>.schema.json`. A schema file at a given `$id` never changes meaning; a new minor gets a new directory-style `$id`.
-- This repository carries the current schema in `schema/`. It describes spec 1.1 (draft); every 1.0 document is valid against it.
+- This repository carries the current schema in `schema/`. It describes spec 1.1; every 1.0 document is valid against it.
 
 ## Deprecation
 

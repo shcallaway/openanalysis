@@ -11,6 +11,7 @@ use serde_json::{Map, Value};
 pub type Ext = Map<String, Value>;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Document {
     #[serde(rename = "$schema", default, skip_serializing_if = "Option::is_none")]
     pub schema: Option<String>,
@@ -29,14 +30,45 @@ pub struct Document {
     pub ext: Option<Ext>,
 }
 
+impl Document {
+    /// A `Document` with its required fields set and every optional field absent.
+    #[must_use]
+    pub fn new(format: String, version: String, tracks: Vec<Track>) -> Self {
+        Self {
+            format,
+            version,
+            tracks,
+            schema: None,
+            generator: None,
+            created: None,
+            tags: None,
+            collections: None,
+            ext: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Generator {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
 }
 
+impl Generator {
+    /// A `Generator` with its required fields set and every optional field absent.
+    #[must_use]
+    pub fn new(name: String) -> Self {
+        Self {
+            name,
+            version: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Tag {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -45,7 +77,20 @@ pub struct Tag {
     pub ext: Option<Ext>,
 }
 
+impl Tag {
+    /// A `Tag` with its required fields set and every optional field absent.
+    #[must_use]
+    pub fn new(name: String) -> Self {
+        Self {
+            name,
+            color: None,
+            ext: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Track {
     pub id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -63,7 +108,25 @@ pub struct Track {
     pub ext: Option<Ext>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+impl Track {
+    /// A `Track` with its required fields set and every optional field absent.
+    #[must_use]
+    pub fn new(id: String, identity: Identity) -> Self {
+        Self {
+            id,
+            identity,
+            updated: None,
+            audio: None,
+            metadata: None,
+            analysis: None,
+            cues: None,
+            ext: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Identity {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audio_sha256: Option<String>,
@@ -82,13 +145,27 @@ pub struct Identity {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Chromaprint {
     pub version: u32,
     pub fingerprint: String,
     pub duration: u32,
 }
 
+impl Chromaprint {
+    /// A `Chromaprint` with its required fields set and every optional field absent.
+    #[must_use]
+    pub fn new(version: u32, fingerprint: String, duration: u32) -> Self {
+        Self {
+            version,
+            fingerprint,
+            duration,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Audio {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub container: Option<String>,
@@ -101,7 +178,22 @@ pub struct Audio {
     pub timeline: String,
 }
 
+impl Audio {
+    /// A `Audio` with its required fields set and every optional field absent.
+    #[must_use]
+    pub fn new(timeline: String) -> Self {
+        Self {
+            timeline,
+            container: None,
+            sample_rate: None,
+            channels: None,
+            duration: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Metadata {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
@@ -147,6 +239,7 @@ pub struct Metadata {
 
 /// Who produced a block of values (`user`, `analyzer`, `tag` or `import`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Source {
     pub method: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -157,7 +250,21 @@ pub struct Source {
     pub at: Option<String>,
 }
 
+impl Source {
+    /// A `Source` with its required fields set and every optional field absent.
+    #[must_use]
+    pub fn new(method: String) -> Self {
+        Self {
+            method,
+            app: None,
+            app_version: None,
+            at: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Analysis {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grid: Option<Grid>,
@@ -176,6 +283,7 @@ pub struct Analysis {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Grid {
     pub markers: Vec<GridMarker>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -186,7 +294,21 @@ pub struct Grid {
     pub source: Option<Source>,
 }
 
+impl Grid {
+    /// A `Grid` with its required fields set and every optional field absent.
+    #[must_use]
+    pub fn new(markers: Vec<GridMarker>) -> Self {
+        Self {
+            markers,
+            beats_per_bar: None,
+            locked: None,
+            source: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct GridMarker {
     pub time: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -199,43 +321,112 @@ pub struct GridMarker {
     pub beats_per_bar: Option<u32>,
 }
 
+impl GridMarker {
+    /// A `GridMarker` with its required fields set and every optional field absent.
+    #[must_use]
+    pub fn new(time: f64) -> Self {
+        Self {
+            time,
+            beats_to_next: None,
+            bpm: None,
+            bar_beat: None,
+            beats_per_bar: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Key {
     pub value: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<Source>,
 }
 
+impl Key {
+    /// A `Key` with its required fields set and every optional field absent.
+    #[must_use]
+    pub fn new(value: String) -> Self {
+        Self {
+            value,
+            source: None,
+        }
+    }
+}
+
 /// A track tempo known without beat positions (typed by the user, or detected or tagged
 /// with no grid anchor). A grid, when present, wins over it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Tempo {
     pub bpm: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<Source>,
 }
 
+impl Tempo {
+    /// A `Tempo` with its required fields set and every optional field absent.
+    #[must_use]
+    pub fn new(bpm: f64) -> Self {
+        Self { bpm, source: None }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Energy {
     pub value: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<Source>,
 }
 
+impl Energy {
+    /// A `Energy` with its required fields set and every optional field absent.
+    #[must_use]
+    pub fn new(value: f64) -> Self {
+        Self {
+            value,
+            source: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Phrases {
     pub segments: Vec<PhraseSegment>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<Source>,
 }
 
+impl Phrases {
+    /// A `Phrases` with its required fields set and every optional field absent.
+    #[must_use]
+    pub fn new(segments: Vec<PhraseSegment>) -> Self {
+        Self {
+            segments,
+            source: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct PhraseSegment {
     pub time: f64,
     pub label: String,
 }
 
+impl PhraseSegment {
+    /// A `PhraseSegment` with its required fields set and every optional field absent.
+    #[must_use]
+    pub fn new(time: f64, label: String) -> Self {
+        Self { time, label }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Waveform {
     pub bins: u32,
     pub bands: Vec<String>,
@@ -245,10 +436,25 @@ pub struct Waveform {
     pub source: Option<Source>,
 }
 
+impl Waveform {
+    /// A `Waveform` with its required fields set and every optional field absent.
+    #[must_use]
+    pub fn new(bins: u32, bands: Vec<String>, encoding: String, data: String) -> Self {
+        Self {
+            bins,
+            bands,
+            encoding,
+            data,
+            source: None,
+        }
+    }
+}
+
 /// A detail waveform (spec section 10a, added in 1.1): `points` x 4 bytes
 /// (`all`, `low`, `mid`, `high` per point) in the file at `path`, which is relative to the
 /// document's directory.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct WaveformDetail {
     pub rate: u32,
     pub points: u64,
@@ -261,8 +467,34 @@ pub struct WaveformDetail {
     pub source: Option<Source>,
 }
 
+impl WaveformDetail {
+    /// A `WaveformDetail` with its required fields set and every optional field absent.
+    #[must_use]
+    pub fn new(
+        rate: u32,
+        points: u64,
+        bands: Vec<String>,
+        encoding: String,
+        path: String,
+        sha256: String,
+        audio_sha256: String,
+    ) -> Self {
+        Self {
+            rate,
+            points,
+            bands,
+            encoding,
+            path,
+            sha256,
+            audio_sha256,
+            source: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum CueKind {
     Cue,
     Loop,
@@ -270,6 +502,7 @@ pub enum CueKind {
 
 /// A cue or a loop. `end` is present only on loops, `role` only on cues.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Cue {
     pub kind: CueKind,
     pub time: f64,
@@ -289,9 +522,29 @@ pub struct Cue {
     pub ext: Option<Ext>,
 }
 
+impl Cue {
+    /// A `Cue` with its required fields set and every optional field absent.
+    #[must_use]
+    pub fn new(kind: CueKind, time: f64) -> Self {
+        Self {
+            kind,
+            time,
+            end: None,
+            slot: None,
+            role: None,
+            name: None,
+            color: None,
+            source: None,
+            ext: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum Collection {
+    #[non_exhaustive]
     Folder {
         id: String,
         name: String,
@@ -299,6 +552,7 @@ pub enum Collection {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         ext: Option<Ext>,
     },
+    #[non_exhaustive]
     Playlist {
         id: String,
         name: String,
@@ -306,4 +560,51 @@ pub enum Collection {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         ext: Option<Ext>,
     },
+}
+
+impl Collection {
+    /// The folder's or playlist's name.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Folder { name, .. } | Self::Playlist { name, .. } => name,
+        }
+    }
+
+    /// Whether this is a folder (it has `children`) rather than a playlist.
+    #[must_use]
+    pub fn is_folder(&self) -> bool {
+        matches!(self, Self::Folder { .. })
+    }
+
+    /// Sets the `ext` block of a folder or playlist.
+    #[must_use]
+    pub fn with_ext(mut self, new_ext: Option<Ext>) -> Self {
+        match &mut self {
+            Self::Folder { ext, .. } | Self::Playlist { ext, .. } => *ext = new_ext,
+        }
+        self
+    }
+
+    /// A folder with no `ext`.
+    #[must_use]
+    pub fn folder(id: String, name: String, children: Vec<Collection>) -> Self {
+        Self::Folder {
+            id,
+            name,
+            children,
+            ext: None,
+        }
+    }
+
+    /// A playlist with no `ext`.
+    #[must_use]
+    pub fn playlist(id: String, name: String, tracks: Vec<String>) -> Self {
+        Self::Playlist {
+            id,
+            name,
+            tracks,
+            ext: None,
+        }
+    }
 }

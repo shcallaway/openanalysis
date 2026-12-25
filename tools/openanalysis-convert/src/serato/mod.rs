@@ -78,11 +78,11 @@ fn ms_of(secs: f64) -> u32 {
 }
 
 fn source(version: &Option<String>) -> Source {
-    Source {
-        method: "import".into(),
-        app: Some("serato".into()),
-        app_version: version.clone(),
-        at: None,
+    {
+        let mut v = Source::new("import".into());
+        v.app = Some("serato".into());
+        v.app_version = version.clone();
+        v
     }
 }
 
@@ -216,16 +216,13 @@ fn read_track(
             ));
             continue;
         }
-        cues.push(Cue {
-            kind: CueKind::Cue,
-            time: to_gapless(c.ms as f64 / 1000.0, off).max(0.0),
-            end: None,
-            slot: Some(c.index as u32),
-            role: None,
-            name: (!c.name.is_empty()).then(|| c.name.clone()),
-            color: Some(payload::hex(c.rgb)),
-            source: Some(src.clone()),
-            ext: None,
+        cues.push({
+            let mut v = Cue::new(CueKind::Cue, to_gapless(c.ms as f64 / 1000.0, off).max(0.0));
+            v.slot = Some(c.index as u32);
+            v.name = (!c.name.is_empty()).then(|| c.name.clone());
+            v.color = Some(payload::hex(c.rgb));
+            v.source = Some(src.clone());
+            v
         });
     }
     for l in &m2.loops {
@@ -236,16 +233,17 @@ fn read_track(
         let mut b = Map::new();
         b.insert("loop_index".into(), l.index.into());
         b.insert("locked".into(), l.locked.into());
-        cues.push(Cue {
-            kind: CueKind::Loop,
-            time: to_gapless(l.start as f64 / 1000.0, off).max(0.0),
-            end: Some(to_gapless(l.end as f64 / 1000.0, off).max(0.0)),
-            slot: None,
-            role: None,
-            name: (!l.name.is_empty()).then(|| l.name.clone()),
-            color: Some(payload::hex(l.rgb)),
-            source: Some(src.clone()),
-            ext: Some(Map::from_iter([(EXT_KEY.to_string(), Value::Object(b))])),
+        cues.push({
+            let mut v = Cue::new(
+                CueKind::Loop,
+                to_gapless(l.start as f64 / 1000.0, off).max(0.0),
+            );
+            v.end = Some(to_gapless(l.end as f64 / 1000.0, off).max(0.0));
+            v.name = (!l.name.is_empty()).then(|| l.name.clone());
+            v.color = Some(payload::hex(l.rgb));
+            v.source = Some(src.clone());
+            v.ext = Some(Map::from_iter([(EXT_KEY.to_string(), Value::Object(b))]));
+            v
         });
     }
     cues.sort_by(|a, b| a.time.total_cmp(&b.time).then(a.slot.cmp(&b.slot)));
@@ -284,9 +282,10 @@ fn read_track(
                 if bpm_text(b) != s {
                     raw.insert("bpm".into(), s.into());
                 }
-                Some(Tempo {
-                    bpm: b,
-                    source: Some(src.clone()),
+                Some({
+                    let mut v = Tempo::new(b);
+                    v.source = Some(src.clone());
+                    v
                 })
             }
             _ => {
@@ -304,17 +303,18 @@ fn read_track(
         _ => None,
     };
 
-    let md = Metadata {
-        title: t.get("tsng").map(String::from),
-        artists: t.get("tart").map(|s| vec![s.to_string()]),
-        album: t.get("talb").map(String::from),
-        genres: t.get("tgen").map(|s| vec![s.to_string()]),
-        label: t.get("tlbl").map(String::from),
-        comment: t.get("tcom").map(String::from),
-        year: year.as_ref().and_then(|y| y.0),
-        release_date: year.and_then(|y| y.1),
-        date_added: t.num("uadd").filter(|v| *v > 0).map(date_from_epoch),
-        ..Default::default()
+    let md = {
+        let mut v = Metadata::default();
+        v.title = t.get("tsng").map(String::from);
+        v.artists = t.get("tart").map(|s| vec![s.to_string()]);
+        v.album = t.get("talb").map(String::from);
+        v.genres = t.get("tgen").map(|s| vec![s.to_string()]);
+        v.label = t.get("tlbl").map(String::from);
+        v.comment = t.get("tcom").map(String::from);
+        v.year = year.as_ref().and_then(|y| y.0);
+        v.release_date = year.and_then(|y| y.1);
+        v.date_added = t.num("uadd").filter(|v| *v > 0).map(date_from_epoch);
+        v
     };
 
     let mut b = Map::new();
@@ -342,37 +342,35 @@ fn read_track(
         b.insert("raw".into(), Value::Object(raw));
     }
     let has_analysis = grid.is_some() || tempo.is_some() || key.is_some();
-    let track = Track {
-        id: ids::new_id(),
-        updated: None,
-        identity: Identity {
-            audio_sha256: info.audio_sha256.clone(),
-            file_sha256: info.file_sha256.clone(),
-            size_bytes: Some(info.size_bytes),
-            chromaprint: None,
-            isrc: None,
-            musicbrainz_recording_id: None,
-            path_hints: Some(vec![info.path.to_string_lossy().into_owned()]),
-        },
-        audio: Some(Audio {
-            container: Some(info.container.into()),
-            sample_rate: None,
-            channels: None,
-            duration: None,
-            timeline: "gapless-v1".into(),
-        }),
-        metadata: Some(md),
-        analysis: has_analysis.then(|| Analysis {
-            grid,
-            tempo,
-            key: key.map(|k| Key {
-                value: k,
-                source: Some(src.clone()),
-            }),
-            ..Default::default()
-        }),
-        cues: (!cues.is_empty()).then_some(cues),
-        ext: (!b.is_empty()).then(|| Map::from_iter([(EXT_KEY.to_string(), Value::Object(b))])),
+    let track = {
+        let mut v = Track::new(ids::new_id(), {
+            let mut v = Identity::default();
+            v.audio_sha256 = info.audio_sha256.clone();
+            v.file_sha256 = info.file_sha256.clone();
+            v.size_bytes = Some(info.size_bytes);
+            v.path_hints = Some(vec![info.path.to_string_lossy().into_owned()]);
+            v
+        });
+        v.audio = Some({
+            let mut v = Audio::new("gapless-v1".into());
+            v.container = Some(info.container.into());
+            v
+        });
+        v.metadata = Some(md);
+        v.analysis = has_analysis.then(|| {
+            let mut v = Analysis::default();
+            v.grid = grid;
+            v.tempo = tempo;
+            v.key = key.map(|k| {
+                let mut v = Key::new(k);
+                v.source = Some(src.clone());
+                v
+            });
+            v
+        });
+        v.cues = (!cues.is_empty()).then_some(cues);
+        v.ext = (!b.is_empty()).then(|| Map::from_iter([(EXT_KEY.to_string(), Value::Object(b))]));
+        v
     };
     Ok(Built { track })
 }
@@ -391,20 +389,16 @@ fn build_grid(
     }
     let mut markers: Vec<GridMarker> = Vec::new();
     for (p, b) in &g.inner {
-        markers.push(GridMarker {
-            time: to_gapless(*p as f64, off),
-            beats_to_next: Some((*b).max(1)),
-            bpm: None,
-            bar_beat: None,
-            beats_per_bar: None,
+        markers.push({
+            let mut v = GridMarker::new(to_gapless(*p as f64, off));
+            v.beats_to_next = Some((*b).max(1));
+            v
         });
     }
-    markers.push(GridMarker {
-        time: to_gapless(lp as f64, off),
-        beats_to_next: None,
-        bpm: Some(round6(lbpm as f64)),
-        bar_beat: None,
-        beats_per_bar: None,
+    markers.push({
+        let mut v = GridMarker::new(to_gapless(lp as f64, off));
+        v.bpm = Some(round6(lbpm as f64));
+        v
     });
     if markers.windows(2).any(|w| w[1].time <= w[0].time) {
         note("grid dropped: markers are not in increasing order".into());
@@ -426,11 +420,11 @@ fn build_grid(
             }
         }
     }
-    Some(Grid {
-        markers,
-        beats_per_bar: None,
-        locked: lock,
-        source: Some(src.clone()),
+    Some({
+        let mut v = Grid::new(markers);
+        v.locked = lock;
+        v.source = Some(src.clone());
+        v
     })
 }
 
@@ -445,31 +439,20 @@ fn to_collections(name: &str, n: Node) -> Collection {
     let id = ids::new_id();
     let own = n.tracks;
     if n.children.is_empty() {
-        return Collection::Playlist {
-            id,
-            name: name.to_string(),
-            tracks: own.unwrap_or_default(),
-            ext: None,
-        };
+        return Collection::playlist(id, name.to_string(), own.unwrap_or_default());
     }
     let mut children = Vec::new();
     if let Some(tracks) = own {
-        children.push(Collection::Playlist {
-            id: ids::new_id(),
-            name: name.to_string(),
+        children.push(Collection::playlist(
+            ids::new_id(),
+            name.to_string(),
             tracks,
-            ext: None,
-        });
+        ));
     }
     for (k, v) in n.children {
         children.push(to_collections(&k, v));
     }
-    Collection::Folder {
-        id,
-        name: name.to_string(),
-        children,
-        ext: None,
-    }
+    Collection::folder(id, name.to_string(), children)
 }
 
 impl Adapter for Serato {
@@ -552,19 +535,15 @@ impl Adapter for Serato {
             .into_iter()
             .map(|(k, v)| to_collections(&k, v))
             .collect();
-        let doc = Document {
-            schema: None,
-            format: "openanalysis".into(),
-            version: "1.0".into(),
-            generator: Some(Generator {
-                name: "openanalysis-convert".into(),
-                version: Some(env!("CARGO_PKG_VERSION").into()),
-            }),
-            created: None,
-            tags: None,
-            tracks,
-            collections: (!collections.is_empty()).then_some(collections),
-            ext: None,
+        let doc = {
+            let mut v = Document::new("openanalysis".into(), "1.0".into(), tracks);
+            v.generator = Some({
+                let mut v = Generator::new("openanalysis-convert".into());
+                v.version = Some(env!("CARGO_PKG_VERSION").into());
+                v
+            });
+            v.collections = (!collections.is_empty()).then_some(collections);
+            v
         };
         Ok(ReadOutcome {
             doc,
@@ -907,6 +886,7 @@ fn crates_of(
                 let rest: Vec<Collection> = rest.into_iter().cloned().collect();
                 crates_of(&rest, &p, paths, out);
             }
+            _ => {}
         }
     }
 }

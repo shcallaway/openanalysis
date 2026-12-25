@@ -1,8 +1,8 @@
-# OpenAnalysis specification 1.1.0 (draft)
+# OpenAnalysis specification 1.1.0
 
 > An open format for DJ track analysis: beat grids, cues, key and more.
 
-Status: 1.1.0 draft. Adds the detail waveform (section 10a); see `spec/proposals/waveform-detail.md`. 1.0.0 is the released version. Licence: CC BY 4.0.
+Status: 1.1.0. Adds the detail waveform (section 10a). Licence: CC BY 4.0.
 
 The key words MUST, MUST NOT, REQUIRED, SHOULD, SHOULD NOT, RECOMMENDED, MAY and OPTIONAL are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in capitals.
 
@@ -191,6 +191,14 @@ Readers and tools:
 - `path` is a locator, not data. A tool that writes the track into a document in another directory either keeps the file at the same relative position or rewrites `path` so that it reaches the same bytes (same `sha256`); that rewrite does not count as a change for `updated`. A tool that cannot keep the file reachable drops the block.
 - In the library-over-sidecars arrangement (section 1, item 6) the block lives in the sidecar.
 - Tools that convert to and from apps translate stored waveforms; they never compute one from audio.
+
+Rationale (informative):
+
+- **150 points per second** is the rate of Rekordbox's detail waveform (one point per half-frame of 75 frames per second), the strictest consumer: CDJs scroll it, so no resampling is needed. A finer rate would cost more bytes for no visible gain. `rate` is a field so a later minor version can add values.
+- **Four values.** Heights come from the whole signal and colours from the bands, and the unfiltered peak cannot be rebuilt exactly from three band peaks, so `all` is stored.
+- **Peak, linear.** The same measure as the overview (section 10), so there is one definition. RMS and decibels are display choices a renderer can apply.
+- **No header, no compression.** Rate, count and band order are in the JSON; a header would repeat them. Compressed bytes differ between zlib versions and levels, so two correct writers would produce different `sha256`s. A later minor version can add an `encoding` value.
+- **Next to the audio, and tied to the audio.** Two entries holding the same audio can share one file, and a re-encode is detected through `audio_sha256`. The file is not inline because a library of thousands of tracks would then grow by hundreds of megabytes of JSON.
 
 ## 11. Metadata: `metadata`
 
