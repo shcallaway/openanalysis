@@ -59,13 +59,15 @@ pub(super) fn export_track(
     super::check_cancelled(cancelled)?;
     let sample_rate = t.sample_rate;
     let duration_secs = t.duration_secs;
-    let beats = if t.beats.is_empty() {
+    let (beats, beat_fractions): (Vec<_>, Vec<_>) = if t.beats.is_empty() {
         t.grid
             .as_ref()
-            .map(|g| super::expand_beats(g, t.offset_secs, duration_secs))
+            .map(|g| super::expand_beats_exact(g, t.offset_secs, duration_secs))
             .unwrap_or_default()
+            .into_iter()
+            .unzip()
     } else {
-        t.beats.clone()
+        (t.beats.clone(), Vec::new())
     };
     let has_grid = !beats.is_empty();
     // 3. write ANLZ — at the hash-derived location the player computes from
@@ -114,7 +116,7 @@ pub(super) fn export_track(
     let dat = write_dat(&DatContent {
         path: rel_audio.clone(),
         vbr: vec![0u32; 401],
-        beats,
+        beats: beats.clone(),
         waveforms: t
             .waveforms
             .as_ref()
@@ -134,6 +136,11 @@ pub(super) fn export_track(
             .map(|w| (w.pwv3.clone(), w.pwv4.clone(), w.pwv5.clone())),
         hot_cues: cue_lists.hot_ext,
         memory_cues: cue_lists.memory_ext,
+        beats,
+        beat_fractions,
+        flac_seek: std::fs::read(&dest)
+            .ok()
+            .and_then(|data| crate::rbusb::flac_seek::seek_table(&data)),
         phrases: pssi_entries,
         phrases_end_beat,
     });

@@ -34,6 +34,7 @@
 
 pub mod anlz;
 pub mod error;
+pub mod flac_seek;
 pub mod health;
 pub mod manifest;
 pub mod pdb;

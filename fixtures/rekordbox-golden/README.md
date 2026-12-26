@@ -92,11 +92,17 @@ writer uses least-squares fits to this golden corpus (`waveform.rs`). PWV5 colou
 compared by the diff (the document cannot carry them; heights are exact). PWV4 and PWV6 are
 compared, and fail if the mean error against Rekordbox's file grows past a bound (12 and 5).
 
+PQT2 (the extended grid) holds, per beat, the part of the beat's time below a millisecond;
+the writer takes it from the document's grid, and the checksum and header repeat PQTZ. PVB2 (the
+FLAC seek index; Rekordbox writes it only for FLAC) is checked against the FLAC file itself: each
+of its 400 points must start the frame it names. The golden diff compares its samples and frame
+sizes; byte offsets depend on the encoder that made the corpus audio.
+
 ### Broken exports (`--self-test`)
 
-Copies of the good stick are damaged nine ways and each must fail the run: `export.pdb`
+Copies of the good stick are damaged ten ways and each must fail the run: `export.pdb`
 truncated, two playlist entries swapped, a wrong BPM in a track row, a hot cue moved 5 ms, the
-PWAV waveform zeroed, the `.2EX` PWV7 waveform zeroed, one beat moved 5 ms, an ANLZ `.EXT`
+PWAV waveform zeroed, the `.2EX` PWV7 waveform zeroed, a FLAC seek index (PVB2) out of order, one beat moved 5 ms, an ANLZ `.EXT`
 missing, an audio file missing.
 
 ### Capturing a new golden

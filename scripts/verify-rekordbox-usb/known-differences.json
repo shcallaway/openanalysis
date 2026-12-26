@@ -1,12 +1,4 @@
 {
-  "golden.anlz.EXT.tag.PQT2.missing": {
-    "reason": "WRITER GAP. Rekordbox 7 adds PQT2 (the extended beat grid, with bar and phrase data) to .EXT; the writer writes only the classic PQTZ in .DAT. Not checked on hardware; players that read PQT2 (CDJ-3000 family) are the ones that might care.",
-    "example": "[golden] x21: Accelerant; Breakline Echo"
-  },
-  "golden.anlz.EXT.tag.PVB2.missing": {
-    "reason": "WRITER GAP. Rekordbox writes PVB2 in .EXT for the 5 VBR MP3s; the writer writes the .DAT PVBR (the VBR seek table) but not PVB2. Not checked on hardware.",
-    "example": "[golden] x5: Cinder Line; Fraction Theory"
-  },
   "golden.anlz.PQTZ.beat_count": {
     "reason": "Accepted, same cause as the dynamic-grid tempo: the beat count of one track differs by one at the end of the track.",
     "example": "[golden] x1: 🔥東京テスト🔥 (Extended Mix): golden 188, ours 187"
@@ -16,7 +8,7 @@
     "example": "[golden] x3: Accelerant: golden [4, 12028].., ours [4, 12048]..; Loose Tape: golden [4, 12446].., ours [4, 12500].."
   },
   "golden.anlz.PQTZ.time_ms": {
-    "reason": "Accepted for static grids (0 or 1 ms: seconds rounded to milliseconds twice); on the two dynamic grids beats move by up to 24 ms, same cause as the tempo difference.",
+    "reason": "Accepted. Rekordbox stores a beat's time as whole milliseconds rounded down, plus the rest in PQT2; the writer does the same, from the grid in the document. A static grid differs from Rekordbox's by 0 or 1 ms (the document keeps whole milliseconds, so the part below a millisecond is lost once); on the two dynamic grids beats move by up to 24 ms, same cause as the tempo difference.",
     "example": "[golden] x14: Accelerant: ours minus golden [-24, -10, -7, -6] ms; Breakline Echo: ours minus golden [0, 1] ms"
   },
   "golden.anlz.wave.PWAV.values": {
@@ -66,5 +58,9 @@
   "golden.anlz.wave.PWV6.values": {
     "reason": "Intentional approximation, same cause and method as PWV4: the 1200-column 3-band preview in .2EX is fitted to Rekordbox's values from the windowed bands (mean error about 2.4 on 0-127; the check fails above 5). The 3-band detail PWV7 next to it is exact.",
     "example": "[golden] x1: values equal to Rekordbox's: worst track 22%, mean 30% over 22 tracks; mean error 2.37"
+  },
+  "golden.anlz.EXT.tag.PQT2.extra": {
+    "reason": "Intentional. The writer writes PQT2 for every track with a beat grid. Rekordbox 7.2 wrote none for one corpus track (Halfstep Ritual, a steady 87.5 BPM grid) and did write it for the other 21 (grids from 120 to 174 BPM); why is not known (a tempo floor is one guess, one track is too little to say). A player that reads PQT2 gets a valid one; the same grid is in PQTZ.",
+    "example": "[golden] x1: Halfstep Ritual"
   }
 }
