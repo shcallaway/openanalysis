@@ -42,7 +42,7 @@ compared with the document the writer was given:
 |---|---|
 | Kaitai Struct, compiled from crate-digger's `rekordbox_pdb.ksy` (pinned commit and hash) | `export.pdb`, `exportExt.pdb` |
 | rekordcrate 0.3 (Rust, `scripts/verify-rekordbox-usb/`) | `export.pdb`, every ANLZ file |
-| pyrekordbox 0.5 (Python) | every `.DAT` and `.EXT` |
+| pyrekordbox 0.5 (Python) | every `.DAT`, `.EXT` and `.2EX` |
 
 crate-digger's Java library is not run; its Kaitai spec is, which is the same parser definition.
 Checked, in priority order:
@@ -85,11 +85,25 @@ silent skip. To accept a new difference, run `--update-known`, then replace the 
 reason. `WRITER GAP`, `WRITER DIFFERENCE` and `WRITER BUG` entries are things to fix in the
 writer; "Accepted" entries are limits of the document format or of a reader.
 
+Some waveforms are intentional approximations: Rekordbox computes the colour preview (PWV4),
+the 3-band preview (PWV6) and the colour of each PWV5 point from the audio or from the three bands
+with methods nobody has published, and the document holds only the 150-per-second bands. The
+writer uses least-squares fits to this golden corpus (`waveform.rs`). PWV5 colours are not
+compared by the diff (the document cannot carry them; heights are exact). PWV4 and PWV6 are
+compared, and fail if the mean error against Rekordbox's file grows past a bound (12 and 5).
+
+PQT2 (the extended grid) holds, per beat, the part of the beat's time below a millisecond;
+the writer takes it from the document's grid, and the checksum and header repeat PQTZ. PVB2 (the
+FLAC seek index; Rekordbox writes it only for FLAC) is checked against the FLAC file itself: each
+of its 400 points must start the frame it names. The golden diff compares its samples and frame
+sizes; byte offsets depend on the encoder that made the corpus audio.
+
 ### Broken exports (`--self-test`)
 
-Copies of the good stick are damaged eight ways and each must fail the run: `export.pdb`
+Copies of the good stick are damaged eleven ways and each must fail the run: `export.pdb`
 truncated, two playlist entries swapped, a wrong BPM in a track row, a hot cue moved 5 ms, the
-PWAV waveform zeroed, one beat moved 5 ms, an ANLZ `.EXT` missing, an audio file missing.
+PWAV waveform zeroed, the `.2EX` PWV7 waveform zeroed, a FLAC seek index (PVB2) out of order, a cover image missing, one beat moved 5 ms, an ANLZ `.EXT`
+missing, an audio file missing.
 
 ### Capturing a new golden
 

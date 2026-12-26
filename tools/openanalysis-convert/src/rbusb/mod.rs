@@ -2,7 +2,7 @@
 // parsers keep their byte-exact form.
 #![allow(unknown_lints, clippy::chunks_exact_to_as_chunks)]
 //! Rekordbox USB adapter: the `PIONEER/` layout a CDJ or XDJ reads (`export.pdb`, the
-//! `.DAT`/`.EXT` analysis files, playlists and the audio files).
+//! `.DAT`/`.EXT`/`.2EX` analysis files, playlists and the audio files).
 //!
 //! **Write** (`--to rekordbox-usb <dir>`, the folder must be missing or empty, so nothing
 //! can be overwritten): every audio file is copied under `Contents/`, the library goes to
@@ -19,8 +19,9 @@
 //! Rekordbox, into a document: metadata, key, tempo, beat grids, hot and memory cues, loops,
 //! phrases and playlists. When the caller gives the reader a folder for waveform files
 //! ([`Ctx::waveform_dir`], which `convert` sets for an `.oa.json` output), each track's PWV5
-//! section is stored as a detail waveform there, as exact as the stick (5-bit height, 3-bit
-//! colour per band).
+//! section (and the `.2EX` file's PWV7 3-band detail, when there is one) is stored as a detail
+//! waveform there, as exact as the stick (5-bit height; the bands at 7 bits from PWV7, else
+//! the 3-bit colour of PWV5).
 //!
 //! Mapping notes:
 //! - Cues: pad slot 0-7 is hot cue A-H (the stick has eight); no slot is a memory cue.
@@ -33,6 +34,7 @@
 
 pub mod anlz;
 pub mod error;
+pub mod flac_seek;
 pub mod health;
 pub mod manifest;
 pub mod pdb;
@@ -508,14 +510,17 @@ type RawCue = (u32, u8, u32, u32, String, (u8, u8, u8));
 struct Anlz {
     /// PWV5 entries (2 bytes per point), when the `.EXT` file has them.
     pwv5: Option<Vec<u8>>,
+    /// PWV7 entries (3 bytes per point), when the `.2EX` file has them.
+    pwv7: Option<Vec<u8>>,
     beats: Vec<Beat>,
     cues: Vec<RawCue>,
     phrases: Option<anlz::ParsedPssi>,
 }
 
-fn read_anlz(dat: &Path, ext: &Path, issues: &mut Vec<String>) -> Anlz {
+fn read_anlz(dat: &Path, ext: &Path, ex2: &Path, issues: &mut Vec<String>) -> Anlz {
     let mut out = Anlz {
         pwv5: None,
+        pwv7: None,
         beats: Vec::new(),
         cues: Vec::new(),
         phrases: None,
@@ -566,6 +571,12 @@ fn read_anlz(dat: &Path, ext: &Path, issues: &mut Vec<String>) -> Anlz {
                 Err(e) => issues.push(format!("phrases: {e}")),
             },
             _ => {}
+        }
+    }
+    // The `.2EX` file is optional (older Rekordbox sticks have none).
+    for (magic, sec) in sections(ex2).iter().flatten() {
+        if magic == b"PWV7" {
+            out.pwv7 = anlz::section_data(sec).map(<[u8]>::to_vec);
         }
     }
     if !extended {
@@ -627,7 +638,8 @@ fn read_track(
         });
     let ext_path = analyze.with_extension("EXT");
     let mut problems = Vec::new();
-    let a = read_anlz(&analyze, &ext_path, &mut problems);
+    let ex2_path = analyze.with_extension("2EX");
+    let a = read_anlz(&analyze, &ext_path, &ex2_path, &mut problems);
     for p in problems {
         issues.push(Note {
             what: what.clone(),
@@ -736,7 +748,7 @@ fn read_track(
     };
     let waveform_detail = match (&ctx.waveform_dir, &info.audio_sha256, &a.pwv5) {
         (Some(dir), Some(audio_sha), Some(pwv5)) if pwv5.len() >= 2 => {
-            let bytes = waveform::unpack_pwv5(pwv5);
+            let bytes = waveform::unpack_detail(pwv5, a.pwv7.as_deref());
             let file_name = audio_path
                 .file_name()
                 .map_or_else(|| "audio".into(), |n| n.to_string_lossy().into_owned());

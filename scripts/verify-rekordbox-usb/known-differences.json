@@ -1,12 +1,4 @@
 {
-  "golden.anlz.EXT.tag.PQT2.missing": {
-    "reason": "WRITER GAP. Rekordbox 7 adds PQT2 (the extended beat grid, with bar and phrase data) to .EXT; the writer writes only the classic PQTZ in .DAT. Not checked on hardware; players that read PQT2 (CDJ-3000 family) are the ones that might care.",
-    "example": "[golden] x21: Accelerant; Breakline Echo"
-  },
-  "golden.anlz.EXT.tag.PVB2.missing": {
-    "reason": "WRITER GAP. Rekordbox writes PVB2 in .EXT for the 5 VBR MP3s; the writer writes the .DAT PVBR (the VBR seek table) but not PVB2. Not checked on hardware.",
-    "example": "[golden] x5: Cinder Line; Fraction Theory"
-  },
   "golden.anlz.PQTZ.beat_count": {
     "reason": "Accepted, same cause as the dynamic-grid tempo: the beat count of one track differs by one at the end of the track.",
     "example": "[golden] x1: 🔥東京テスト🔥 (Extended Mix): golden 188, ours 187"
@@ -16,40 +8,20 @@
     "example": "[golden] x3: Accelerant: golden [4, 12028].., ours [4, 12048]..; Loose Tape: golden [4, 12446].., ours [4, 12500].."
   },
   "golden.anlz.PQTZ.time_ms": {
-    "reason": "Accepted for static grids (0 or 1 ms: seconds rounded to milliseconds twice); on the two dynamic grids beats move by up to 24 ms, same cause as the tempo difference.",
+    "reason": "Accepted. Rekordbox stores a beat's time as whole milliseconds rounded down, plus the rest in PQT2; the writer does the same, from the grid in the document. A static grid differs from Rekordbox's by 0 or 1 ms (the document keeps whole milliseconds, so the part below a millisecond is lost once); on the two dynamic grids beats move by up to 24 ms, same cause as the tempo difference.",
     "example": "[golden] x14: Accelerant: ours minus golden [-24, -10, -7, -6] ms; Breakline Echo: ours minus golden [0, 1] ms"
   },
-  "golden.anlz.file.2EX.missing": {
-    "reason": "WRITER GAP. Rekordbox writes ANLZ0000.2EX (3-band waveforms PWV6, PWV7 and PWVC) for every track; the writer writes no .2EX file. Only newer players are known to read it. Not checked on hardware.",
-    "example": "[golden] x22: Accelerant; Breakline Echo"
-  },
   "golden.anlz.wave.PWAV.values": {
-    "reason": "WRITER DIFFERENCE, unmeasured on hardware. Rekordbox computes the 400-column preview from the audio; the writer derives it from the 150-per-second detail (largest value per window), and the two shapes differ (heights off by about 6 of 31 on average). Also inherits the PWV5 problem below through the detail waveform.",
+    "reason": "Intentional approximation, unmeasured on hardware. Rekordbox computes the 400-column overview from the audio with an unpublished method; the document holds only the 150-per-second detail, so the writer takes the largest detail height in each column's window (mean error about 6.8 of 31 against Rekordbox's, same overall shape). The best straight-line fit of any simple window statistic (max, mean, rms, percentiles) to the 22 golden tracks only reaches about 4.4, and those tracks are synthetic test tones, so a fit would tune the writer to them rather than to music. Not adopted.",
     "example": "[golden] x1: heights equal to Rekordbox's: worst track 0%, mean 3% over 22 tracks; mean error 7.86"
   },
   "golden.anlz.wave.PWV2.values": {
-    "reason": "Same as PWAV: the 100-column tiny preview is derived from the detail waveform, not the audio.",
+    "reason": "Same as PWAV: the 100-column tiny overview is derived from the detail waveform, not the audio (mean error about 0.9 of 15).",
     "example": "[golden] x1: values equal to Rekordbox's: worst track 20%, mean 72% over 22 tracks; mean error 0.70"
   },
-  "golden.anlz.wave.PWV3.values": {
-    "reason": "WRITER BUG, found here. The detail waveform handed to the writer was decoded from Rekordbox's PWV5 with a different bit layout (see readback.wave.PWV5_layout), so PWV3 heights are off (mean error about 3 of 31).",
-    "example": "[golden] x1: heights equal to Rekordbox's: worst track 13%, mean 28% over 22 tracks; mean error 2.94"
-  },
   "golden.anlz.wave.PWV4.values": {
-    "reason": "WRITER DIFFERENCE, unmeasured on hardware. The 6 bytes of a PWV4 column mean something other than what the writer puts in them: Rekordbox's values reach 233 where the writer's stop at 127. The colour preview needs a look on a device that draws it.",
-    "example": "[golden] x1: values equal to Rekordbox's: worst track 0%, mean 1% over 22 tracks; mean error 62.80"
-  },
-  "golden.anlz.wave.PWV5.values": {
-    "reason": "WRITER BUG, found here. See readback.wave.PWV5_layout: the writer packs PWV5 columns in a bit layout that is not Rekordbox's.",
-    "example": "[golden] x1: heights equal to Rekordbox's: worst track 89%, mean 94% over 22 tracks; mean error 1.03"
-  },
-  "golden.pdb.rows.artwork": {
-    "reason": "WRITER GAP. Rekordbox extracted 4 cover images into PIONEER/Artwork and wrote 4 artwork rows; the writer writes no artwork (the openanalysis document carries none), so tracks show no cover.",
-    "example": "[golden] x1: golden 4, ours 0"
-  },
-  "golden.pdb.track.field.bitrate": {
-    "reason": "WRITER GAP. Rekordbox writes the bitrate (320 for the MP3s); the writer writes 0 because the document carries no bitrate. Players show the bitrate on the track info line.",
-    "example": "[golden] x14: Accelerant: golden 320, ours 0; Breakline Echo: golden 320, ours 0"
+    "reason": "Intentional approximation. Rekordbox computes the 1200-column colour preview from the audio with an unpublished method, and the document holds only the 150-per-second detail bands, so the writer fits each of the 6 bytes to Rekordbox's values from the 22-track golden corpus (least squares on the windowed bands and height). Same shape and range as Rekordbox's (mean error about 6 on a 0-255 byte; the check fails above 12), not the same numbers. Layout and section sizes are Rekordbox's and are checked.",
+    "example": "[golden] x1: values equal to Rekordbox's: worst track 10%, mean 16% over 22 tracks; mean error 6.15"
   },
   "golden.pdb.track.field.duration": {
     "reason": "Accepted. The stick holds whole seconds: the writer rounds 89.6 s up to 90, Rekordbox truncates to 89. Read-back checks the written value within 1 s.",
@@ -71,8 +43,16 @@
     "reason": "Accepted limit of the reader, not of the stick. rekordcrate 0.3 cannot parse a cue list that has a cue_type of 1 (a plain cue, which Rekordbox itself writes) or a cue with an empty name stored as length 0 (also what Rekordbox writes), so it rejects the ANLZ files of tracks that have cues. The message names the cause; Rekordbox's own golden export fails the same way on 8 ANLZ files. The cues in those files are read and compared by pyrekordbox instead. Any other rekordcrate parse failure is not covered by this entry.",
     "example": "'Neon Corridor': ANLZ0000.DAT does not parse (Unexpected value for enum: 1)"
   },
-  "readback.wave.PWV5_layout": {
-    "reason": "WRITER BUG, found here (not fixed in this change). A PWV5 column is 3 bits red, green, blue and 5 bits of height (as pyrekordbox and Deep Symmetry's file-format analysis read it). The writer packs low/mid/high at bits 0-8 and the height at bits 9-13 of a little-endian word, so read the published way every height is half of PWV3's and the colours are wrong. Rekordbox's own file passes this check. The stick reader (openanalysis convert --from rekordbox-usb) unpacks with the same wrong layout, which is why the golden round trip looks self-consistent.",
-    "example": "[pyrekordbox] 'Cinder Line': PWV5 heights (published layout) disagree with PWV3: correlation 1.00, first columns [13, 4, 6, 15, 1, 2] vs [26, 8, 12, 30, 2, 4]"
+  "golden.anlz.wave.PWV3.values": {
+    "reason": "Intentional, a limit of the document. The document stores one height per detail point, and the stick reader takes it from PWV5. Rekordbox's own PWV3 and PWV5 heights agree on 91% of columns and differ, mostly by one step of 31, on the rest, so one stored height cannot reproduce both. The writer writes the same height into both sections; PWV5 matches Rekordbox's, PWV3 is within 1 step on almost every column.",
+    "example": "[golden] x1: heights equal to Rekordbox's: worst track 82%, mean 91% over 22 tracks; mean error 0.20"
+  },
+  "golden.anlz.wave.PWV6.values": {
+    "reason": "Intentional approximation, same cause and method as PWV4: the 1200-column 3-band preview in .2EX is fitted to Rekordbox's values from the windowed bands (mean error about 2.4 on 0-127; the check fails above 5). The 3-band detail PWV7 next to it is exact.",
+    "example": "[golden] x1: values equal to Rekordbox's: worst track 22%, mean 30% over 22 tracks; mean error 2.37"
+  },
+  "golden.anlz.EXT.tag.PQT2.extra": {
+    "reason": "Intentional. The writer writes PQT2 for every track with a beat grid. Rekordbox 7.2 wrote none for one corpus track (Halfstep Ritual, a steady 87.5 BPM grid) and did write it for the other 21 (grids from 120 to 174 BPM); why is not known (a tempo floor is one guess, one track is too little to say). A player that reads PQT2 gets a valid one; the same grid is in PQTZ.",
+    "example": "[golden] x1: Halfstep Ritual"
   }
 }

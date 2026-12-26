@@ -8,7 +8,7 @@ use super::worker::WorkerOut;
 use super::{StickError, StickSpec, StickTrack};
 use crate::rbusb::error::RbError;
 use crate::rbusb::pdb::{
-    AlbumRow, ArtistRow, DString, ExportLibrary, KeyRow, NamedRow, PlaylistEntryRow,
+    AlbumRow, ArtistRow, ArtworkRow, DString, ExportLibrary, KeyRow, NamedRow, PlaylistEntryRow,
     PlaylistTreeRow, TrackRow,
 };
 
@@ -44,6 +44,8 @@ pub(super) struct Assembled {
     pub(super) lib: ExportLibrary,
     /// Stick-relative ANLZ path (no leading slash) → hex SHA-256.
     pub(super) anlz_sha256: BTreeMap<String, String>,
+    /// Stick-relative path (no leading slash) and bytes of every artwork image to write.
+    pub(super) artwork: Vec<(String, Vec<u8>)>,
     pub(super) with_grid: usize,
     pub(super) errors: Vec<StickError>,
 }
@@ -66,6 +68,9 @@ pub(super) fn assemble_library(
     let mut errors: Vec<StickError> = Vec::new();
     let mut with_grid = 0usize;
     let mut anlz_sha256: BTreeMap<String, String> = BTreeMap::new();
+    // One artwork row per (album, picture): equal pictures on one album share a row.
+    let mut artwork: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut artwork_ids: BTreeMap<(String, [u8; 32]), u32> = BTreeMap::new();
 
     for (i, (t, result)) in tracks.iter().zip(results).enumerate() {
         match result {
@@ -74,12 +79,30 @@ pub(super) fn assemble_library(
                 let anlz_rel = &o.anlz_rel_dir[1..];
                 anlz_sha256.insert(format!("{anlz_rel}/ANLZ0000.DAT"), o.dat_sha256.clone());
                 anlz_sha256.insert(format!("{anlz_rel}/ANLZ0000.EXT"), o.ext_sha256.clone());
+                if let Some(sha) = &o.ex2_sha256 {
+                    anlz_sha256.insert(format!("{anlz_rel}/ANLZ0000.2EX"), sha.clone());
+                }
+                let artwork_id = o.cover.as_ref().map_or(0, |c| {
+                    let key = (t.album.trim().to_string(), c.picture_sha256);
+                    *artwork_ids.entry(key).or_insert_with(|| {
+                        let n = lib.artworks.len() as u32 + 1;
+                        let dir = format!("PIONEER/Artwork/{:05}", 1);
+                        artwork.push((format!("{dir}/a{n}.jpg"), c.small.clone()));
+                        artwork.push((format!("{dir}/a{n}_m.jpg"), c.medium.clone()));
+                        lib.artworks.push(ArtworkRow {
+                            id: n,
+                            path: DString::new(format!("/{dir}/a{n}.jpg")),
+                        });
+                        n
+                    })
+                });
                 let row = TrackRow {
+                    artwork_id,
                     id,
                     index_shift: (i as u16).wrapping_mul(32),
                     sample_rate: o.sample_rate,
                     file_size: o.file_size,
-                    bitrate: t.bitrate_kbps.unwrap_or(0),
+                    bitrate: t.bitrate_kbps.or(o.bitrate_kbps).unwrap_or(0),
                     track_number: t.track_number,
                     tempo: o
                         .grid_tempo
@@ -188,6 +211,7 @@ pub(super) fn assemble_library(
     Assembled {
         lib,
         anlz_sha256,
+        artwork,
         with_grid,
         errors,
     }

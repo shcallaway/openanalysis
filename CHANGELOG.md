@@ -9,6 +9,14 @@
 
 ## Unreleased
 
+- **Rekordbox USB writer, closing the gaps `scripts/verify-rekordbox-usb.sh` found** (checked against Rekordbox 7.2's own export, not yet on hardware):
+  - The colour detail waveform (PWV5) is written in Rekordbox's bit layout (it was not), and read back the same way.
+  - A track with a waveform now also gets the `.2EX` file CDJ-3000s read: the 3-band detail (PWV7, exact), the 3-band preview (PWV6), the colour preview (PWV4, fitted to Rekordbox's values) and PWVC. The reader prefers PWV7's bands.
+  - New sections: PQT2 (the extended beat grid, with each beat's time below a millisecond; PQTZ times now round down like Rekordbox's) and PVB2 (the FLAC seek index, 400 frame positions found by reading frame headers, no decoding).
+  - Cover art: the picture embedded in the audio is written as `PIONEER/Artwork/00001/a<n>.jpg` (80x80) and `a<n>_m.jpg` (240x240), with an artwork row for the track. PNG and JPEG covers are read; equal pictures on one album share a row.
+  - The bitrate is written as Rekordbox writes it (MP3's first audio frame, the PCM rate for WAV and AIFF, 0 for FLAC and AAC) instead of 0. Reads the audio's own header with `lofty`; no new tags are written.
+  - The Loose Tape "doubled BPM" in the #49 notes does not reproduce: the writer, the document and the read-back all give 122 to 126 BPM for that track.
+
 ## v3.3.0 — 2026-12-26
 
 - **`openanalysis-analyze` reads the file's own tags** (ID3v1/v2 in MP3, WAV and AIFF; Vorbis comments in FLAC and Ogg; MP4 atoms in M4A) into the spec's existing `metadata` fields: title, artists, remixers, album, album artist, genres, label, year, release date, track and disc number and total, comment, rating (1 to 5; unrated stays absent) and the tag's BPM, plus `identity.isrc` and `identity.musicbrainz_recording_id`. Lists stay lists (repeated Vorbis fields, NUL-separated ID3 values, several MP4 `data` atoms); nothing is split on commas or joined. Values that have no spec field are dropped. Tags are only read, never written, and the audio is untouched. Tag values only fill fields that are empty: an existing document's metadata and ids are never overwritten, and a file with no usable tags gets no `metadata`. The spec has no per-field source on `metadata`, so the names of the fields filled from tags are listed in the analyzer's `ext` stamp (`tags`). Uses the `lofty` crate (MIT OR Apache-2.0). Library API: `openanalysis_analyze::tags::{read_tags, FileTags}` and `FileAnalysis::tags`. A file analysed by an older version is analysed again. No change to the specification.

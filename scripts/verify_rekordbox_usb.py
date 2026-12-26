@@ -34,8 +34,10 @@ target/debug/openanalysis (`cargo build -p openanalysis-cli`).
 from __future__ import annotations
 
 import argparse
+import collections
 import hashlib
 import importlib
+import itertools
 import json
 import math
 import os
@@ -96,6 +98,9 @@ MAX_CLOCK_OFFSET_MS = (
     60  # Rekordbox's clock runs a few ms behind gapless time for MP3 and MP4
 )
 WAVE_PWAV, WAVE_PWV2, WAVE_PWV4 = 400, 100, 1200
+# Colour-preview waveforms the writer fits to Rekordbox's (the method is unpublished): mean
+# absolute error per byte, against Rekordbox's own file, that still counts as the same shape.
+APPROX_WAVES = {"PWV4": 12.0, "PWV6": 5.0}
 
 
 def say(
@@ -314,6 +319,10 @@ def finish_tracks(model: dict[str, Any]) -> None:
         t["album"] = names["albums"].get(t.pop("album_id"), "")
         t["genre"] = names["genres"].get(t.pop("genre_id"), "")
         t["key"] = names["keys"].get(t.pop("key_id"), "")
+        # The artwork row's path (rows are numbered 1.. in file order), so models compare by
+        # which picture a track shows, not by row id.
+        art_id = t.pop("artwork_id")
+        t["artwork"] = model["artwork"][art_id - 1] if art_id else ""
 
 
 TRACK_FIELDS = (
@@ -334,6 +343,7 @@ TRACK_FIELDS = (
     "album_id",
     "genre_id",
     "key_id",
+    "artwork_id",
 )
 
 
@@ -547,9 +557,11 @@ def load_expected(doc_path: Path) -> dict[str, Any]:
         grid = (t.get("analysis") or {}).get("grid")
         wf = (t.get("analysis") or {}).get("waveform_detail")
         points: list[int] | None = None
+        bands: list[int] | None = None
         if wf:
             raw = (doc_path.parent / wf["path"]).read_bytes()
             points = list(raw[0::4])  # bands are interleaved all, low, mid, high
+            bands = [v for i, v in enumerate(raw) if i % 4]  # low, mid, high per point
         duration = t["audio"].get("duration", 0.0)
         beats = expected_beats(grid, duration) if grid else []
         exp = {
@@ -573,6 +585,7 @@ def load_expected(doc_path: Path) -> dict[str, Any]:
             "beats": beats,
             "cues": [c for c in t.get("cues", []) if not c.get("role")],
             "wave": points,
+            "bands": bands,
         }
         by_id[t["id"]] = exp
         tracks.append(exp)
@@ -668,11 +681,13 @@ def check_tree(
         rep.fail("readback.playlist.sibling_order", source, msg)
 
 
-def strip_dedupe(want: str, have: str) -> str:
-    """The writer tells two tracks with one file name apart with ` [8 hex digits]`: allow that."""
+def strip_dedupe(want: str, have: str, *, shared: bool) -> str:
+    """Two tracks with one file name are told apart on the stick by ` [8 hex digits]` (the
+    player finds a track's analysis by a hash of its path, so names must not collide). The
+    suffix is accepted only for a name another track shares."""
     stem, dot, ext = want.rpartition(".")
     m = re.fullmatch(re.escape(stem) + r" \[[0-9a-f]{8}\]" + re.escape(dot + ext), have)
-    return want if m else have
+    return want if m and shared else have
 
 
 def check_pdb_tracks(
@@ -680,6 +695,8 @@ def check_pdb_tracks(
 ) -> None:
     want = {t["title"]: t for t in exp["tracks"]}
     got = {t["title"]: t for t in model["tracks"]}
+    same_name = collections.Counter(t["filename"] for t in exp["tracks"])
+    same_name = collections.defaultdict(int, {n: c > 1 for n, c in same_name.items()})
     if len(got) != len(model["tracks"]):
         rep.fail(
             "readback.track.duplicate", source, "duplicate track titles in export.pdb"
@@ -705,7 +722,12 @@ def check_pdb_tracks(
             "key": (e["key"], g["key"]),
             "year": (e["year"], g["year"]),
             "track_number": (e["track_number"], g["track_number"]),
-            "filename": (e["filename"], strip_dedupe(e["filename"], g["filename"])),
+            "filename": (
+                e["filename"],
+                strip_dedupe(
+                    e["filename"], g["filename"], shared=bool(same_name[e["filename"]])
+                ),
+            ),
             "tempo": (e["tempo"], g["tempo"]),
             "sample_rate": (e["sample_rate"], g["sample_rate"]),
             "file_size": (e["size_bytes"], g["file_size"]),
@@ -790,12 +812,20 @@ def check_layout(
                     f"{label}: {kind} file {p.relative_to(root)} missing",
                 )
     for art in model["artwork"]:
-        if not (root / art.lstrip("/")).is_file():
-            rep.fail(
-                "readback.layout.artwork_missing",
-                src,
-                f"artwork {art!r} is not a file on the stick",
-            )
+        for suffix, edge in (("", ARTWORK_SMALL), ("_m", ARTWORK_MEDIUM)):
+            file = root / art.lstrip("/").replace(".jpg", f"{suffix}.jpg")
+            if not file.is_file():
+                rep.fail(
+                    "readback.layout.artwork_missing",
+                    src,
+                    f"artwork {file.name!r} is not a file on the stick",
+                )
+            elif jpeg_size(file.read_bytes()) != (edge, edge):
+                rep.fail(
+                    "readback.layout.artwork_size",
+                    src,
+                    f"{file.name!r} is not a {edge}x{edge} JPEG",
+                )
     on_stick = {
         p.relative_to(root).as_posix()
         for p in (root / "Contents").rglob("*")
@@ -826,6 +856,22 @@ def pyrekordbox_read(path: Path) -> dict[str, Any]:
         c = tag.content
         if tag.type == "PQTZ":
             out["beats"] = [[e.beat, e.tempo, e.time] for e in c.entries]
+        elif tag.type == "PQT2":
+            out["pqt2"] = {
+                "first": [c.bpm[0].beat, c.bpm[0].tempo, c.bpm[0].time],
+                "last": [c.bpm[1].beat, c.bpm[1].tempo, c.bpm[1].time],
+                "count": c.entry_count,
+                "checksum": c.u3,
+                "tail": [c.u4, c.u5],
+                "thousandths": [(e.beat << 8) | e.unkown for e in c.entries],
+            }
+        elif tag.type == "PVB2":
+            out["pvb2"] = {
+                "total": c.total_samples,
+                "count": c.entry_count,
+                "entry_bytes": c.len_entry_bytes,
+                "points": [[e.sample, e.offset, e.frame_samples] for e in c.entries],
+            }
         elif tag.type == "PCOB":
             out["pcob"].extend(
                 (e.hot_cue, e.time, None if e.loop_time == NO_LOOP else e.loop_time)
@@ -842,13 +888,13 @@ def pyrekordbox_read(path: Path) -> dict[str, Any]:
                 )
                 for e in c.entries
             )
-        elif tag.type in ("PWAV", "PWV2", "PWV3", "PWV4", "PWV5"):
+        elif tag.type in ("PWAV", "PWV2", "PWV3", "PWV4", "PWV5", "PWV6", "PWV7"):
             out.setdefault("wave", {})[tag.type] = wave_values(tag.type, c.entries)
     return out
 
 
 def wave_values(kind: str, entries: Opaque) -> list[int]:
-    if kind == "PWV4":
+    if kind in ("PWV4", "PWV6", "PWV7"):
         return list(bytes(entries))
     return [int(e) for e in entries]
 
@@ -891,10 +937,12 @@ def check_pyrekordbox(
                 f"{e['title']!r}: parse error: {err!r}"[:300],
             )
             continue
-        anlz[e["title"]] = {"DAT": dat, "EXT": ext}
+        ex2 = pyrekordbox_read(paths["2EX"]) if paths["2EX"].is_file() else {"tags": []}
+        anlz[e["title"]] = {"DAT": dat, "EXT": ext, "2EX": ex2}
+        check_extended_grid(src, e, dat, ext, rep, root / row["file_path"].lstrip("/"))
         offset = check_beats(src, e, dat, rep)
         check_cues(src, e, dat, ext, offset, rep)
-        check_waveforms(src, e, dat, ext, rep)
+        check_waveforms(src, e, dat, ext, rep, ex2)
     return anlz
 
 
@@ -1021,17 +1069,213 @@ def check_cues(
         )
 
 
+FLAC_SYNC = (
+    0xFF,
+    0xF8,
+)  # first byte; second byte with its low bit (blocking strategy) masked
+BLOCK_SIZES = {1: 192, 2: 576, 3: 1152, 4: 2304, 5: 4608}
+UTF8_LEADS = ((0x80, 0x7F, 0), (0xE0, 0x1F, 1), (0xF0, 0x0F, 2), (0xF8, 0x07, 3))
+PVB2_POINTS, PVB2_ENTRY_BYTES, MAX_THOUSANDTHS = 400, 20, 999
+
+
+ARTWORK_SMALL, ARTWORK_MEDIUM = 80, 240
+JPEG_MARKER = 0xFF
+JPEG_SOF_FIRST, JPEG_SOF_LAST, JPEG_NOT_SOF = 0xC0, 0xCF, (0xC4, 0xC8, 0xCC)
+FLAC_BLOCK_FROM_END = (6, 7)  # block-size codes whose size is stored after the number
+FLAC_BLOCK_256_BASE = 8
+
+
+def jpeg_size(data: bytes) -> tuple[int, int] | None:
+    """(width, height) from a JPEG's start-of-frame marker, or None if it is not a JPEG."""
+    if data[:2] != b"\xff\xd8":
+        return None
+    pos = 2
+    while pos + 9 < len(data):
+        if data[pos] != JPEG_MARKER:
+            return None
+        marker = data[pos + 1]
+        if JPEG_SOF_FIRST <= marker <= JPEG_SOF_LAST and marker not in JPEG_NOT_SOF:
+            return (
+                int.from_bytes(data[pos + 7 : pos + 9], "big"),
+                int.from_bytes(data[pos + 5 : pos + 7], "big"),
+            )
+        pos += 2 + int.from_bytes(data[pos + 2 : pos + 4], "big")
+    return None
+
+
+def crc8(data: bytes) -> int:
+    crc = 0
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x07) & 0xFF if crc & 0x80 else (crc << 1) & 0xFF
+    return crc
+
+
+def flac_frame_at(data: bytes, at: int, block: int) -> tuple[int, int] | None:
+    """(first sample, samples) of the FLAC frame whose header starts at `at`, if one does."""
+    if data[at] != FLAC_SYNC[0] or data[at + 1] & 0xFE != FLAC_SYNC[1]:
+        return None
+    variable = data[at + 1] & 1
+    bs_code, sr_code = data[at + 2] >> 4, data[at + 2] & 0xF
+    first = data[at + 4]
+    top, mask, extra = next(t for t in UTF8_LEADS if first < t[0])
+    del top
+    num = first & mask
+    for i in range(extra):
+        num = (num << 6) | (data[at + 5 + i] & 0x3F)
+    p = at + 5 + extra
+    if bs_code in BLOCK_SIZES:
+        samples = BLOCK_SIZES[bs_code]
+    elif bs_code >= FLAC_BLOCK_256_BASE:
+        samples = 256 << (bs_code - 8)
+    else:  # 6 and 7: the size is stored after the numbers, in 8 or 16 bits
+        width = 1 if bs_code == FLAC_BLOCK_FROM_END[0] else 2
+        samples = int.from_bytes(data[p : p + width], "big") + 1
+        p += width
+    p += {12: 1, 13: 2, 14: 2}.get(sr_code, 0)
+    if data[p] != crc8(data[at:p]):
+        return None
+    return (num if variable else num * block, samples)
+
+
+def check_flac_index(
+    src: str, e: dict[str, Any], audio: Path, vb: dict[str, Any], rep: Report
+) -> None:
+    """Every PVB2 point must start a real FLAC frame of the file on the stick."""
+    data = audio.read_bytes()
+    pos, block, total = 4, 0, 0
+    while True:
+        length = int.from_bytes(data[pos + 1 : pos + 4], "big")
+        if (
+            data[pos] & 0x7F == 0
+        ):  # STREAMINFO: block size, then 36 bits of total samples
+            block = int.from_bytes(data[pos + 4 : pos + 6], "big")
+            total = (
+                int.from_bytes(data[pos + 17 : pos + 18], "big") & 0x0F
+            ) << 32 | int.from_bytes(data[pos + 18 : pos + 22], "big")
+        last = data[pos] & 0x80
+        pos += 4 + length
+        if last:
+            break
+    wrong = 0 if vb["total"] == total else len(vb["points"])
+    for sample, offset, samples in vb["points"]:
+        frame = flac_frame_at(data, pos + offset, block)
+        wrong += frame != (sample, samples)
+    if wrong:
+        rep.fail(
+            "readback.pvb2.frames",
+            src,
+            f"{e['title']!r}: {wrong} of 400 PVB2 points do not start the FLAC frame they name",
+        )
+
+
+def check_pqt2(
+    src: str, e: dict[str, Any], dat: dict[str, Any], ext: dict[str, Any], rep: Report
+) -> None:
+    """PQT2 (the extended grid) must repeat PQTZ."""
+    title, beats, q2 = e["title"], dat.get("beats", []), ext.get("pqt2")
+    if beats and q2 is None:
+        rep.fail("readback.pqt2.missing", src, f"{title!r}: grid written, no PQT2")
+    if q2 is not None:
+        total = sum(b[0] + b[1] + b[2] for b in beats) & 0xFFFFFFFF
+        want = {
+            "count": len(beats),
+            "first": list(beats[0]) if beats else None,
+            "last": list(beats[-1]) if beats else None,
+            "checksum": total,
+            "tail": [0, 0],
+        }
+        for key, value in want.items():
+            if q2[key] != value:
+                rep.fail(
+                    "readback.pqt2.header",
+                    src,
+                    f"{title!r}: PQT2 {key} is {q2[key]}, PQTZ says {value}",
+                )
+        if (
+            len(q2["thousandths"]) != q2["count"]
+            or max(q2["thousandths"], default=0) > MAX_THOUSANDTHS
+        ):
+            rep.fail(
+                "readback.pqt2.fractions",
+                src,
+                f"{title!r}: PQT2 holds {len(q2['thousandths'])} values for {q2['count']} beats, or one above 999",
+            )
+
+
+def check_extended_grid(
+    src: str,
+    e: dict[str, Any],
+    dat: dict[str, Any],
+    ext: dict[str, Any],
+    rep: Report,
+    audio: Path,
+) -> None:
+    """PQT2 (the extended grid) must repeat PQTZ; PVB2 (the FLAC seek index) must be sane."""
+    title = e["title"]
+    check_pqt2(src, e, dat, ext, rep)
+    vb = ext.get("pvb2")
+    if vb is None:
+        if e["filename"].lower().endswith(".flac"):
+            rep.fail("readback.pvb2.missing", src, f"{title!r}: FLAC with no PVB2")
+        return
+    points = vb["points"]
+    if (
+        vb["count"] != len(points)
+        or vb["entry_bytes"] != PVB2_ENTRY_BYTES
+        or len(points) != PVB2_POINTS
+        or points[0][:2] != [0, 0]
+        or any(b[0] < a[0] or b[1] < a[1] for a, b in itertools.pairwise(points))
+        or any(p[2] == 0 or p[0] + p[2] > vb["total"] for p in points)
+    ):
+        rep.fail(
+            "readback.pvb2.shape",
+            src,
+            f"{title!r}: PVB2 is not a 400-point non-decreasing index that starts at 0 and fits the track",
+        )
+    elif audio.is_file():
+        check_flac_index(src, e, audio, vb, rep)
+
+
 def hex_rgb(color: str) -> tuple[int, int, int]:
     return (int(color[1:3], 16), int(color[3:5], 16), int(color[5:7], 16))
 
 
+def check_three_band(
+    src: str, e: dict[str, Any], wave: dict[str, list[int]], rep: Report
+) -> None:
+    title = e["title"]
+    # The 3-band detail (.2EX) is the stored low, mid and high bands on 0..=127, exactly.
+    if "PWV7" in wave and e["bands"] is not None:
+        want7 = [q(v, 127) for v in e["bands"]]
+        if wave["PWV7"] != want7:
+            bad = sum(a != b for a, b in zip(wave["PWV7"], want7, strict=False))
+            rep.fail(
+                "readback.wave.PWV7",
+                src,
+                f"{title!r}: PWV7 differs from the stored bands in {bad} of {len(want7)} values",
+            )
+    if "PWV6" in wave and len(wave["PWV6"]) != WAVE_PWV4 * 3:
+        rep.fail(
+            "readback.wave.PWV6",
+            src,
+            f"{title!r}: PWV6 has {len(wave['PWV6'])} bytes, expected {WAVE_PWV4 * 3}",
+        )
+
+
 def check_waveforms(
-    src: str, e: dict[str, Any], dat: dict[str, Any], ext: dict[str, Any], rep: Report
+    src: str,
+    e: dict[str, Any],
+    dat: dict[str, Any],
+    ext: dict[str, Any],
+    rep: Report,
+    ex2: dict[str, Any],
 ) -> None:
     """Preview, colour and detail waveforms against the stored detail waveform."""
     title, pts = e["title"], e["wave"]
-    wave = {**dat.get("wave", {}), **ext.get("wave", {})}
-    for kind in ("PWAV", "PWV2", "PWV3", "PWV4", "PWV5"):
+    wave = {**dat.get("wave", {}), **ext.get("wave", {}), **ex2.get("wave", {})}
+    for kind in ("PWAV", "PWV2", "PWV3", "PWV4", "PWV5", "PWV6", "PWV7"):
         if pts is not None and kind not in wave:
             rep.fail(
                 "readback.wave.missing",
@@ -1068,6 +1312,7 @@ def check_waveforms(
                 src,
                 f"{title!r}: {kind} heights differ from the stored waveform in {bad} of {len(want)} columns",
             )
+    check_three_band(src, e, wave, rep)
     if "PWV4" in wave and len(wave["PWV4"]) != WAVE_PWV4 * 6:
         rep.fail(
             "readback.wave.PWV4",
@@ -1271,7 +1516,15 @@ def diff_models(ours: dict[str, Any], gold: dict[str, Any]) -> dict[str, list[st
         add("pdb.track.missing", title)
     for title in sorted(set(og) - set(gg)):
         add("pdb.track.extra", title)
-    skip = {"id", "analyze_path", "artist_id", "album_id", "genre_id", "key_id"}
+    skip = {
+        "id",
+        "analyze_path",
+        "artist_id",
+        "album_id",
+        "genre_id",
+        "key_id",
+        "artwork_id",
+    }
     for title in sorted(set(og) & set(gg)):
         for f in [
             *(x for x in TRACK_FIELDS if x not in skip),
@@ -1296,6 +1549,46 @@ def diff_models(ours: dict[str, Any], gold: dict[str, Any]) -> dict[str, list[st
     return diffs
 
 
+COVER_COLOUR_TOLERANCE = 40
+COLOUR_CHANNELS = 3
+
+
+def mean_colour(file: Path) -> tuple[int, ...]:
+    """The picture's average colour (RGB), by scaling it to one pixel with ffmpeg."""
+    cmd = ["ffmpeg", "-v", "error", "-i", str(file), "-vf", "scale=1:1"]
+    cmd += ["-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+    proc = subprocess.run(cmd, capture_output=True, check=False)
+    if proc.returncode != 0 or len(proc.stdout) < COLOUR_CHANNELS:
+        msg = f"ffmpeg could not read {file}: {proc.stderr[-500:]!r}"
+        raise VerifyError(msg)
+    raw = proc.stdout
+    return tuple(raw[:3])
+
+
+def diff_cover(
+    title: str,
+    ours: tuple[Path, str],
+    gold: tuple[Path, str],
+    add: Callable[[str, str], None],
+) -> None:
+    """Same tracks have a cover, and it is the same picture. Rekordbox numbers its artwork rows
+    in an order of its own, so the rows are compared by the picture they show, not by name."""
+    (o_root, o_art), (g_root, g_art) = ours, gold
+    if bool(o_art) != bool(g_art):
+        add("pdb.track.field.artwork", f"{title}: golden {g_art!r}, ours {o_art!r}")
+        return
+    if not o_art:
+        return
+    for suffix in ("", "_m"):
+        o = mean_colour(o_root / o_art.lstrip("/").replace(".jpg", f"{suffix}.jpg"))
+        g = mean_colour(g_root / g_art.lstrip("/").replace(".jpg", f"{suffix}.jpg"))
+        if max(abs(a - b) for a, b in zip(o, g, strict=True)) > COVER_COLOUR_TOLERANCE:
+            add(
+                "artwork.colour",
+                f"{title}: golden colour {g}, ours {o} ({suffix or 'small'})",
+            )
+
+
 def diff_anlz(
     ours_root: Path,
     ours: dict[str, Any],
@@ -1311,6 +1604,12 @@ def diff_anlz(
     same: dict[str, list[float]] = {}
     err: dict[str, list[float]] = {}
     for title in sorted(set(og) & set(gg)):
+        diff_cover(
+            title,
+            (ours_root, og[title]["artwork"]),
+            (gold_root, gg[title]["artwork"]),
+            add,
+        )
         op = anlz_paths(ours_root, og[title]["analyze_path"])
         gp = anlz_paths(gold_root, gg[title]["analyze_path"])
         for kind in ("DAT", "EXT", "2EX"):
@@ -1332,6 +1631,11 @@ def diff_anlz(
         if worst < 1.0:
             mean_err = sum(err[tag]) / len(err[tag])
             what = "heights" if tag in ("PWAV", "PWV3", "PWV5") else "values"
+            if tag in APPROX_WAVES and mean_err > APPROX_WAVES[tag]:
+                add(
+                    f"anlz.wave.{tag}.error_too_large",
+                    f"mean error {mean_err:.2f} against Rekordbox's, allowed {APPROX_WAVES[tag]}",
+                )
             add(
                 f"anlz.wave.{tag}.values",
                 f"{what} equal to Rekordbox's: worst track {worst:.0%}, mean {sum(fractions) / len(fractions):.0%} over {len(fractions)} tracks; mean error {mean_err:.2f}",
@@ -1363,6 +1667,19 @@ def diff_content(
                     "anlz.PQTZ.time_ms",
                     f"{title}: ours minus golden {sorted(shift)[:4]} ms",
                 )
+    if kind == "EXT" and o.get("pvb2") and g.get("pvb2"):
+        # Byte offsets depend on the encoder that made the audio (the corpus audio is made
+        # again here); the samples and frame sizes do not. Offsets are checked against the
+        # audio file itself in the read-back.
+        bad = sum(
+            [a[0], a[2]] != [b[0], b[2]]
+            for a, b in zip(o["pvb2"]["points"], g["pvb2"]["points"], strict=False)
+        )
+        if bad or o["pvb2"]["total"] != g["pvb2"]["total"]:
+            add(
+                "anlz.PVB2.values",
+                f"{title}: {bad} of 400 points differ from Rekordbox's",
+            )
     if kind == "EXT" and sorted(g["cues"], key=repr) != sorted(o["cues"], key=repr):
         add(
             "anlz.PCO2.cues",
@@ -1654,6 +1971,31 @@ def mutate_waveform(root: Path, rd: Readers) -> None:
     dat.write_bytes(bytes(data))
 
 
+def mutate_pwv7(root: Path, rd: Readers) -> None:
+    ex2 = _anlz_of(root, rd, "Neon Corridor", "2EX")
+    data = bytearray(ex2.read_bytes())
+    at = data.find(b"PWV7")
+    data[at + 24 : at + 24 + 300] = bytes(300)
+    ex2.write_bytes(bytes(data))
+
+
+def mutate_pvb2(root: Path, rd: Readers) -> None:
+    """Make Cinder Line's FLAC seek index run backwards (offsets of two points swapped)."""
+    ext = _anlz_of(root, rd, "Cinder Line", "EXT")
+    data = bytearray(ext.read_bytes())
+    at = (
+        data.find(b"PVB2") + 32
+    )  # header, then 20-byte points: sample u8, offset u8, samples u4
+    a, b = at + 20 * 10 + 8, at + 20 * 11 + 8
+    data[a : a + 8], data[b : b + 8] = data[b : b + 8], data[a : a + 8]
+    ext.write_bytes(bytes(data))
+
+
+def mutate_artwork(root: Path, _rd: Readers) -> None:
+    """Lose one cover image's medium size."""
+    (root / "PIONEER/Artwork/00001/a1_m.jpg").unlink()
+
+
 def mutate_beat(root: Path, rd: Readers) -> None:
     """Shift one beat of Neon Corridor's grid by 5 ms."""
     dat = _anlz_of(root, rd, "Neon Corridor", "DAT")
@@ -1683,6 +2025,9 @@ MUTATIONS: dict[str, Callable[[Path, Readers], None]] = {
     "wrong BPM in a track row": mutate_bpm,
     "hot cue moved by 5 ms in the ANLZ file": mutate_cue,
     "PWAV preview waveform zeroed": mutate_waveform,
+    "3-band detail waveform (.2EX PWV7) zeroed": mutate_pwv7,
+    "FLAC seek index (PVB2) out of order": mutate_pvb2,
+    "a cover image missing": mutate_artwork,
     "one beat of the grid moved by 5 ms": mutate_beat,
     "an ANLZ .EXT file missing": mutate_drop_anlz,
     "an audio file missing (a PDB path leads nowhere)": mutate_audio,

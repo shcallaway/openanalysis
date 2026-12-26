@@ -14,8 +14,10 @@
 //! [`cues`] (cue-list building), [`worker`] (the per-track copy/waveform/ANLZ worker),
 //! [`assemble`] (PDB library assembly) and [`seal`] (the tamper manifest).
 
+mod artwork;
 mod assemble;
 mod audio_copy;
+mod audio_info;
 mod audio_staging;
 mod cues;
 mod paths;
@@ -112,19 +114,41 @@ pub fn to_ms(secs: f64) -> u32 {
 /// of the one before. Bars of more than four beats are folded to 1-4 (the file has no
 /// room for more).
 pub fn expand_beats(grid: &openanalysis::Grid, offset_secs: f64, duration_secs: f64) -> Vec<Beat> {
+    expand_beats_exact(grid, offset_secs, duration_secs)
+        .into_iter()
+        .map(|(b, _)| b)
+        .collect()
+}
+
+/// [`expand_beats`] with each beat's part below the millisecond, in thousandths of a ms
+/// (Rekordbox stores a beat's time as whole milliseconds, rounded down, plus that part in
+/// `PQT2`).
+pub fn expand_beats_exact(
+    grid: &openanalysis::Grid,
+    offset_secs: f64,
+    duration_secs: f64,
+) -> Vec<(Beat, u16)> {
     let raw = openanalysis::grid::beats(grid, duration_secs);
     let centi = |dt: f64| -> u16 { (6000.0 / dt).round().clamp(1.0, f64::from(u16::MAX)) as u16 };
-    let mut out: Vec<Beat> = Vec::with_capacity(raw.len());
+    let mut out: Vec<(Beat, u16)> = Vec::with_capacity(raw.len());
     for (i, b) in raw.iter().enumerate() {
         let tempo = match raw.get(i + 1) {
             Some(n) if n.time > b.time => centi(n.time - b.time),
-            _ => out.last().map_or(12_000, |p| p.tempo),
+            _ => out.last().map_or(12_000, |p| p.0.tempo),
         };
-        out.push(Beat {
-            beat_number: ((b.bar_beat.max(1) - 1) % 4 + 1) as u16,
-            tempo,
-            time_ms: to_ms(b.time + offset_secs),
-        });
+        // Whole ms rounded down (a hair of slack so 41.9999999 does not lose a ms), and the
+        // rest in thousandths.
+        let ms = ((b.time + offset_secs) * 1000.0).max(0.0) + 1e-6;
+        let whole = ms.floor().min(f64::from(u32::MAX) - 1.0);
+        let thousandths = (((ms - whole) * 1000.0).floor() as u16).min(999);
+        out.push((
+            Beat {
+                beat_number: ((b.bar_beat.max(1) - 1) % 4 + 1) as u16,
+                tempo,
+                time_ms: whole as u32,
+            },
+            thousandths,
+        ));
     }
     out
 }
@@ -153,10 +177,18 @@ pub struct Waveforms {
     pub pwv2: Vec<u8>,
     /// 150 columns/sec: same packing as PWAV.
     pub pwv3: Vec<u8>,
-    /// 1200 columns x 6 bytes: whiteness x2 + 4 band energies.
+    /// 1200 columns x 6 bytes: height-like bytes 0-2, then the low, mid and high band (a fit to
+    /// Rekordbox's values; see `waveform::pwv4_column`).
     pub pwv4: Vec<u8>,
-    /// 150 columns/sec x 2 bytes: RGB333 + height.
+    /// 150 columns/sec x 2 bytes, one big-endian word: red, green, blue (3 bits each, bits
+    /// 15-7), height (5 bits, bits 6-2).
     pub pwv5: Vec<u8>,
+    /// 1200 columns x 3 bytes: low, mid, high band (0-127), the `.2EX` colour-free preview.
+    /// Empty writes no `.2EX` file.
+    pub pwv6: Vec<u8>,
+    /// 150 columns/sec x 3 bytes: low, mid, high band (0-127), the CDJ-3000 3-band detail.
+    /// Empty writes no `.2EX` file.
+    pub pwv7: Vec<u8>,
 }
 
 #[derive(Debug, Clone)]
@@ -326,9 +358,17 @@ pub fn export_stick_cancellable(
     let assemble::Assembled {
         lib,
         anlz_sha256,
+        artwork,
         with_grid,
         errors,
     } = assemble::assemble_library(spec, tracks, results);
+    for (rel, bytes) in &artwork {
+        let path = root.join(rel);
+        // Every artwork path sits in PIONEER/Artwork/<bucket>/, so it has a parent.
+        std::fs::create_dir_all(path.parent().unwrap())
+            .map_err(|e| RbError::Io(format!("mkdir artwork: {e}")))?;
+        std::fs::write(&path, bytes).map_err(|e| RbError::Io(format!("write artwork: {e}")))?;
+    }
 
     // 5. database
     on_progress(Progress {

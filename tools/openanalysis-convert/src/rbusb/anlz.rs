@@ -1,12 +1,11 @@
 //! ANLZ (.DAT/.EXT) writer.
 //!
 //! Section inventory and constants mirror Rekordbox 7.2 golden exports:
+//! - `.2EX`:  PPTH, PWV7, PWV6, PWVC (the CDJ-3000's 3-band waveforms)
 //! - `.DAT`:  PPTH, PVBR, PQTZ, PWAV, PWV2, PCOB(hot), PCOB(memory)
 //! - `.EXT`:  PPTH, PWV3, PCOB(hot), PCOB(memory), PCO2(hot), PCO2(memory),
-//!   PWV5, PWV4
+//!   PQT2, PWV5, PWV4, PVB2 (FLAC only), PSSI
 //!
-//! We deliberately skip `PQT2` (extended grid), `PSSI` (phrase) and the
-//! `.2EX` file — newer-generation extras that players don't require.
 //!
 //! Cue placement mirrors Rekordbox 7.2 golden exports (M4): the `.DAT`
 //! carries populated classic `PCOB` lists, the `.EXT` keeps its `PCOB`
@@ -169,6 +168,13 @@ pub struct ExtContent {
     pub hot_cues: Vec<ExtendedCue>,
     /// Extended memory-cue list, already in file order (descending time).
     pub memory_cues: Vec<ExtendedCue>,
+    /// The beat grid again, for `PQT2` (the same entries as the `.DAT` file's `PQTZ`), with
+    /// each beat's sub-millisecond part in thousandths of a ms (`beat_fractions`, one per
+    /// beat; empty means all zero). Empty `beats` writes no `PQT2`.
+    pub beats: Vec<Beat>,
+    pub beat_fractions: Vec<u16>,
+    /// The FLAC seek index for `PVB2`; `None` for any other audio.
+    pub flac_seek: Option<crate::rbusb::flac_seek::FlacSeek>,
     /// Phrase-structure entries (PSSI); empty writes no section. Golden
     /// evidence: Rekordbox 7.2 writes PSSI last in the EXT.
     pub phrases: Vec<PhraseEntry>,
@@ -380,6 +386,88 @@ fn pwv4(data: &[u8]) -> Vec<u8> {
     section(b"PWV4", &head, data)
 }
 
+/// `PQT2`, the extended beat grid: the first and last beat as `PQTZ` writes them, the beat
+/// count, a checksum (the sum of every beat's number, tempo and time, as 32 bits), and one
+/// 16-bit value per beat, its time's part below the millisecond in thousandths of a ms (the
+/// `PQTZ` time is the whole milliseconds). Verified against 21 Rekordbox 7.2 files.
+fn pqt2(beats: &[Beat], fractions: &[u16]) -> Vec<u8> {
+    let (Some(first), Some(last)) = (beats.first(), beats.last()) else {
+        return Vec::new();
+    };
+    let mut head = Vec::new();
+    be32(&mut head, 0);
+    be32(&mut head, 0x0100_0002);
+    be32(&mut head, 0);
+    for b in [first, last] {
+        be16(&mut head, b.beat_number);
+        be16(&mut head, b.tempo);
+        be32(&mut head, b.time_ms);
+    }
+    be32(&mut head, beats.len() as u32);
+    let checksum = beats.iter().fold(0u32, |s, b| {
+        s.wrapping_add(u32::from(b.beat_number))
+            .wrapping_add(u32::from(b.tempo))
+            .wrapping_add(b.time_ms)
+    });
+    be32(&mut head, checksum);
+    be32(&mut head, 0);
+    be32(&mut head, 0);
+    let mut content = Vec::with_capacity(beats.len() * 2);
+    for i in 0..beats.len() {
+        be16(&mut content, fractions.get(i).copied().unwrap_or(0));
+    }
+    section(b"PQT2", &head, &content)
+}
+
+/// `PVB2`, the FLAC seek index: 400 points of (sample, byte offset, samples in the frame).
+fn pvb2(seek: &crate::rbusb::flac_seek::FlacSeek) -> Vec<u8> {
+    let mut head = Vec::new();
+    be32(&mut head, 0);
+    head.extend_from_slice(&seek.total_samples.to_be_bytes());
+    be32(&mut head, seek.points.len() as u32);
+    be32(&mut head, 20); // entry size
+    let mut content = Vec::with_capacity(seek.points.len() * 20);
+    for p in &seek.points {
+        content.extend_from_slice(&p.sample.to_be_bytes());
+        content.extend_from_slice(&p.offset.to_be_bytes());
+        be32(&mut content, p.frame_samples);
+    }
+    section(b"PVB2", &head, &content)
+}
+
+fn pwv6(data: &[u8]) -> Vec<u8> {
+    assert_eq!(
+        data.len(),
+        1200 * 3,
+        "PWV6 is fixed at 1200 columns x 3 bytes"
+    );
+    let mut head = Vec::new();
+    be32(&mut head, 3); // entry size
+    be32(&mut head, 1200);
+    section(b"PWV6", &head, data)
+}
+
+fn pwv7(data: &[u8]) -> Vec<u8> {
+    assert_eq!(data.len() % 3, 0, "PWV7 entries are 3 bytes");
+    let mut head = Vec::new();
+    be32(&mut head, 3); // entry size
+    be32(&mut head, (data.len() / 3) as u32);
+    be32(&mut head, 0x0096_0000);
+    section(b"PWV7", &head, data)
+}
+
+/// `PWVC`: three 16-bit numbers Rekordbox writes beside the 3-band waveforms (0x50, a value
+/// that varies from track to track between 0xa4 and 0x111, and 0x1f4). Their meaning is not
+/// published; the writer uses the middle of the range, which only the 3-band display
+/// would use.
+fn pwvc() -> Vec<u8> {
+    let mut content = Vec::new();
+    be16(&mut content, 0x0050);
+    be16(&mut content, 0x00d6);
+    be16(&mut content, 0x01f4);
+    section(b"PWVC", &[0, 0], &content)
+}
+
 fn pwv5(data: &[u8]) -> Vec<u8> {
     assert_eq!(data.len() % 2, 0, "PWV5 entries are 2 bytes");
     let mut head = Vec::new();
@@ -405,6 +493,24 @@ fn pmai(sections: &[Vec<u8>]) -> Vec<u8> {
         out.extend_from_slice(s);
     }
     out
+}
+
+/// Everything needed to write a `.2EX` file (the CDJ-3000's 3-band waveforms).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ex2Content {
+    pub path: String,
+    /// `(PWV6, PWV7)`: 1200 preview columns and 150 per second detail columns, 3 bytes each.
+    pub waveforms: (Vec<u8>, Vec<u8>),
+}
+
+/// Write a complete `.2EX` analysis file: `PPTH`, `PWV7`, `PWV6`, `PWVC` (Rekordbox's order).
+pub fn write_2ex(c: &Ex2Content) -> Vec<u8> {
+    pmai(&[
+        ppth(&c.path),
+        pwv7(&c.waveforms.1),
+        pwv6(&c.waveforms.0),
+        pwvc(),
+    ])
 }
 
 /// Write a complete `.DAT` analysis file.
@@ -514,9 +620,15 @@ pub fn write_ext(c: &ExtContent) -> Vec<u8> {
     sections.push(pcob_empty(CUE_LIST_MEMORY));
     sections.push(pco2(CUE_LIST_HOT, &c.hot_cues));
     sections.push(pco2(CUE_LIST_MEMORY, &c.memory_cues));
+    if !c.beats.is_empty() {
+        sections.push(pqt2(&c.beats, &c.beat_fractions));
+    }
     if let Some((_, w4, w5)) = &c.waveforms {
         sections.push(pwv5(w5));
         sections.push(pwv4(w4));
+    }
+    if let Some(seek) = &c.flac_seek {
+        sections.push(pvb2(seek));
     }
     if !c.phrases.is_empty() {
         // Last, matching the golden section order.
