@@ -122,7 +122,9 @@ def flac(d: bytes) -> bytes:
     for f in fields:
         raw = f.encode()
         vorbis += struct.pack("<I", len(raw)) + raw
-    blocks = [b for b in blocks if b[0] != FLAC_VORBIS_COMMENT] + [(FLAC_VORBIS_COMMENT, vorbis)]
+    blocks = [b for b in blocks if b[0] != FLAC_VORBIS_COMMENT] + [
+        (FLAC_VORBIS_COMMENT, vorbis)
+    ]
     out = b"fLaC"
     for i, (t, body) in enumerate(blocks):
         last = FLAC_LAST_BLOCK if i == len(blocks) - 1 else 0
@@ -154,7 +156,9 @@ def m4a(d: bytes) -> bytes:
         return box(name, b"".join(data_atom(1, v.encode()) for v in values))
 
     def freeform(name: str, value: str) -> bytes:
-        body = box(b"mean", b"\0\0\0\0com.apple.iTunes") + box(b"name", b"\0\0\0\0" + name.encode())
+        body = box(b"mean", b"\0\0\0\0com.apple.iTunes") + box(
+            b"name", b"\0\0\0\0" + name.encode()
+        )
         return box(b"----", body + data_atom(1, value.encode()))
 
     items = b"".join(
@@ -188,10 +192,16 @@ def main() -> None:
         raise SystemExit(USAGE)
     src, out = Path(args[0]), Path(args[1])
     out.mkdir(parents=True, exist_ok=True)
-    _ = (out / "tagged.mp3").write_bytes(mp3((src / "click-lame-header.mp3").read_bytes()))
-    _ = (out / "tagged-v1.mp3").write_bytes(mp3_v1((src / "click-lame-header.mp3").read_bytes()))
+    _ = (out / "tagged.mp3").write_bytes(
+        mp3((src / "click-lame-header.mp3").read_bytes())
+    )
+    _ = (out / "tagged-v1.mp3").write_bytes(
+        mp3_v1((src / "click-lame-header.mp3").read_bytes())
+    )
     _ = (out / "tagged.flac").write_bytes(flac((src / "click-44k.flac").read_bytes()))
-    _ = (out / "tagged.m4a").write_bytes(m4a((src / "click-aac-editlist.m4a").read_bytes()))
+    _ = (out / "tagged.m4a").write_bytes(
+        m4a((src / "click-aac-editlist.m4a").read_bytes())
+    )
 
 
 main()
