@@ -33,3 +33,4 @@ uuid = { version = "1", features = ["v5"] }
 base64 = "0.22"
 clap = { version = "4", features = ["derive"] }
 thiserror = "2"
+lofty = "0.22"
