@@ -98,5 +98,12 @@ PY
 diff -r "$tmp/stick1" "$tmp/stick3" > /dev/null || fail "writing what was read back changed the stick"
 grep -q "^loss: none" "$tmp/again.log" || sed -n '/^loss/,$p' "$tmp/again.log" | grep -v "path_hints\|audio.duration" | grep -q "tracks" && fail "round trip of a read-back document reported loss"
 
+# Optional (CI sets VERIFY_READERS=1): read the first stick back with the independent readers
+# (Kaitai from crate-digger's spec, rekordcrate, pyrekordbox) and compare it with the document it
+# was written from, field by field. Setup and what is checked: scripts/verify_rekordbox_usb.py.
+if [ -n "${VERIFY_READERS:-}" ]; then
+  scripts/verify-rekordbox-usb.sh --stick "$tmp/stick1" --doc "$tmp/a.oa.json" || fail "independent readers disagree with the document"
+fi
+
 [ "$status" -eq 0 ] && echo "rekordbox-usb smoke OK"
 exit "$status"

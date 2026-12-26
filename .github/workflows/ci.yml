@@ -77,6 +77,31 @@ jobs:
         run: cargo publish --dry-run --locked -p openanalysis -p openanalysis-convert -p openanalysis-analyze
       - name: Smoke run of audio_sha256
         run: scripts/smoke-hash.sh
+  verify-rekordbox-usb:
+    # The stick writer's output read back by independent parsers (Kaitai from crate-digger's
+    # spec, rekordcrate, pyrekordbox) and diffed against a real Rekordbox export; no hardware.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            scripts/verify-rekordbox-usb
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tools (ffmpeg for the synthetic corpus audio)
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - run: pip install -r scripts/verify-rekordbox-usb/requirements.txt
+      - run: cargo build -p openanalysis-cli
+      - name: Verify the golden library (read-back and golden diff, then broken exports)
+        run: scripts/verify-rekordbox-usb.sh --self-test
+      - name: Verify the playlist-change golden (golden-v2)
+        run: scripts/verify-rekordbox-usb.sh --golden fixtures/rekordbox-golden/golden-v2
+      - name: Read back the Rekordbox XML smoke stick
+        run: VERIFY_READERS=1 scripts/smoke-rekordbox-usb.sh
   analyze-golden:
     name: analyzer output is the same on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}

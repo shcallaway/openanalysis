@@ -1,0 +1,15 @@
+# Read-back helper for scripts/verify-rekordbox-usb.sh: parses an export with rekordcrate, a
+# reader that shares no code with the writer, and prints what it found as JSON. Its own
+# workspace on purpose: it is a test tool, never published or built with the workspace.
+[package]
+name = "rekordcrate-dump"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+rekordcrate = { version = "0.3", default-features = false }
+binrw = "0.14"
+serde_json = "1"
