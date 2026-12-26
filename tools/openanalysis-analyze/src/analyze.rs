@@ -6,6 +6,7 @@ use crate::dsp::AnalysisConfig;
 use crate::error::{Error, Result};
 use crate::grid::{detect_grid, estimate_tempo, estimate_tempo_hint};
 use crate::key::{detect_key, KeyEstimate};
+use crate::tags::{read_tags, FileTags};
 use crate::waveform;
 use std::ops::ControlFlow;
 use std::path::Path;
@@ -33,6 +34,8 @@ pub struct FileAnalysis {
     /// `gapless-v1` timeline; see [`waveform::compute_detail`].
     pub detail: Vec<u8>,
     pub chromaprint: Option<Fingerprint>,
+    /// What the file's own tags say (read only), when they say anything the spec has a field for.
+    pub tags: Option<FileTags>,
 }
 
 /// A single-marker grid.
@@ -195,6 +198,7 @@ pub fn analyze_file(path: &Path, options: &AnalyzeOptions) -> Result<FileAnalysi
         waveform,
         detail,
         chromaprint,
+        tags: read_tags(path),
     })
 }
 

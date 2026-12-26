@@ -2,11 +2,12 @@
 //! without clobbering anything the analyzer did not write.
 
 use crate::analyze::FileAnalysis;
+use crate::tags::FileTags;
 use crate::waveform;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use openanalysis::{
-    Analysis, Audio, Chromaprint, Document, Generator, Grid, GridMarker, Identity, Key, Source,
-    Tempo, Track, Waveform, WaveformDetail,
+    Analysis, Audio, Chromaprint, Document, Generator, Grid, GridMarker, Identity, Key, Metadata,
+    Source, Tempo, Track, Waveform, WaveformDetail,
 };
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
@@ -176,6 +177,119 @@ fn key_stamped(track: &Track) -> bool {
         .unwrap_or(false)
 }
 
+/// The fields the tags can fill, in the order the stamp lists them.
+const TAG_FIELDS: [&str; 18] = [
+    "title",
+    "artists",
+    "remixers",
+    "album",
+    "album_artist",
+    "genres",
+    "label",
+    "year",
+    "release_date",
+    "track_number",
+    "track_total",
+    "disc_number",
+    "disc_total",
+    "comment",
+    "rating",
+    "bpm",
+    "isrc",
+    "musicbrainz_recording_id",
+];
+
+/// The tag-filled field names an earlier run recorded in the stamp.
+fn stamped_tag_fields(track: &Track) -> Vec<String> {
+    track
+        .ext
+        .as_ref()
+        .and_then(|e| e.get(EXT_KEY))
+        .and_then(|v| v.get("tags"))
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str().map(String::from))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Fill the track's empty `metadata` fields and identity ids from the file's tags. A field that
+/// already has a value (a user's, an app's, an earlier import) is left as it is. Returns the
+/// names of the fields filled.
+fn fill_from_tags(track: &mut Track, tags: &FileTags) -> Vec<String> {
+    let mut filled = Vec::new();
+    let created = track.metadata.is_none();
+    let md = track.metadata.get_or_insert_with(Metadata::default);
+    macro_rules! fill {
+        ($place:expr, $name:literal, $value:expr) => {
+            if $place.is_none() {
+                if let Some(v) = $value.clone() {
+                    $place = Some(v);
+                    filled.push($name.to_string());
+                }
+            }
+        };
+    }
+    fill!(md.title, "title", tags.title);
+    fill!(md.artists, "artists", tags.artists);
+    fill!(md.remixers, "remixers", tags.remixers);
+    fill!(md.album, "album", tags.album);
+    fill!(md.album_artist, "album_artist", tags.album_artist);
+    fill!(md.genres, "genres", tags.genres);
+    fill!(md.label, "label", tags.label);
+    // A date and its year go together (spec rule 10): a stored year or date that disagrees
+    // with the tag's blocks the other from being filled.
+    let date_fits = match (&md.release_date, md.year, &tags.release_date) {
+        (Some(_), _, _) => false,
+        (None, Some(y), Some(d)) => d.starts_with(&format!("{y:04}")),
+        _ => true,
+    };
+    if date_fits {
+        fill!(md.release_date, "release_date", tags.release_date);
+    }
+    let year_fits = match (&md.release_date, tags.year) {
+        (Some(d), Some(y)) => d.starts_with(&format!("{y:04}")),
+        _ => true,
+    };
+    if year_fits {
+        fill!(md.year, "year", tags.year);
+    }
+    // A number and its total from the tag come together too: a total below the stored number
+    // (or a number above the stored total) would break rule 10.
+    let track_total = tags
+        .track_total
+        .filter(|t| md.track_number.is_none_or(|n| n <= *t));
+    let track_number = tags
+        .track_number
+        .filter(|n| md.track_total.is_none_or(|t| *n <= t));
+    fill!(md.track_number, "track_number", track_number);
+    fill!(md.track_total, "track_total", track_total);
+    let disc_total = tags
+        .disc_total
+        .filter(|t| md.disc_number.is_none_or(|n| n <= *t));
+    let disc_number = tags
+        .disc_number
+        .filter(|n| md.disc_total.is_none_or(|t| *n <= t));
+    fill!(md.disc_number, "disc_number", disc_number);
+    fill!(md.disc_total, "disc_total", disc_total);
+    fill!(md.comment, "comment", tags.comment);
+    fill!(md.rating, "rating", tags.rating);
+    fill!(md.bpm, "bpm", tags.bpm);
+    // Do not leave an empty `metadata` object behind on a track that had none.
+    if created && filled.is_empty() {
+        track.metadata = None;
+    }
+    fill!(track.identity.isrc, "isrc", tags.isrc);
+    fill!(
+        track.identity.musicbrainz_recording_id,
+        "musicbrainz_recording_id",
+        tags.musicbrainz_recording_id
+    );
+    filled
+}
+
 /// Build the blocks the analyzer writes for `measured`.
 struct Fresh {
     audio: Audio,
@@ -303,6 +417,13 @@ pub fn build_track(
         track.identity.path_hints = Some(vec![hint.to_string()]);
     }
 
+    // Tags: fill what is missing, never replace (metadata belongs to the user and the apps).
+    let filled = measured
+        .tags
+        .as_ref()
+        .map(|t| fill_from_tags(&mut track, t))
+        .unwrap_or_default();
+
     // Audio: fill what is missing; another tool's values stay.
     let audio = track
         .audio
@@ -387,11 +508,22 @@ pub fn build_track(
     // The version stamp.
     let ext = track.ext.get_or_insert_with(Map::new);
     let key_looked = measured.key_measured || old.is_some_and(key_stamped);
-    let stamp = if key_looked {
-        json!({ "version": VERSION, "key": true })
-    } else {
-        json!({ "version": VERSION })
-    };
+    let mut stamp = json!({ "version": VERSION });
+    if key_looked {
+        stamp["key"] = json!(true);
+    }
+    // Provenance of tag-derived metadata (the spec has no per-field source on `metadata`): the
+    // names of the fields this program filled from the file's tags, now and in earlier runs.
+    let mut from_tags = old.map(stamped_tag_fields).unwrap_or_default();
+    from_tags.extend(filled);
+    let from_tags: Vec<&str> = TAG_FIELDS
+        .iter()
+        .copied()
+        .filter(|f| from_tags.iter().any(|x| x == f))
+        .collect();
+    if !from_tags.is_empty() {
+        stamp["tags"] = json!(from_tags);
+    }
     ext.insert(EXT_KEY.into(), stamp);
 
     // `updated` moves only when something in the track changed.
