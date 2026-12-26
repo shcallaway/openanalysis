@@ -26,6 +26,10 @@ sha2 = "0.10"
 unicode-normalization = "0.1"
 base64 = { version = "0.23.1", features = ["std"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
+# Cover art for the Rekordbox stick: read the embedded picture, cut it square, write the two
+# JPEG sizes Rekordbox writes.
+lofty = "0.22"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 
 # `#[cfg(kani)]` marks the proof harnesses (`cargo kani -p openanalysis-convert`).
 [lints.rust]

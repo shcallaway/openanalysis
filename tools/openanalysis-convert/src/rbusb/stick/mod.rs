@@ -14,8 +14,10 @@
 //! [`cues`] (cue-list building), [`worker`] (the per-track copy/waveform/ANLZ worker),
 //! [`assemble`] (PDB library assembly) and [`seal`] (the tamper manifest).
 
+mod artwork;
 mod assemble;
 mod audio_copy;
+mod audio_info;
 mod audio_staging;
 mod cues;
 mod paths;
@@ -356,9 +358,17 @@ pub fn export_stick_cancellable(
     let assemble::Assembled {
         lib,
         anlz_sha256,
+        artwork,
         with_grid,
         errors,
     } = assemble::assemble_library(spec, tracks, results);
+    for (rel, bytes) in &artwork {
+        let path = root.join(rel);
+        // Every artwork path sits in PIONEER/Artwork/<bucket>/, so it has a parent.
+        std::fs::create_dir_all(path.parent().unwrap())
+            .map_err(|e| RbError::Io(format!("mkdir artwork: {e}")))?;
+        std::fs::write(&path, bytes).map_err(|e| RbError::Io(format!("write artwork: {e}")))?;
+    }
 
     // 5. database
     on_progress(Progress {

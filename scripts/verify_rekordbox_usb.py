@@ -34,6 +34,7 @@ target/debug/openanalysis (`cargo build -p openanalysis-cli`).
 from __future__ import annotations
 
 import argparse
+import collections
 import hashlib
 import importlib
 import itertools
@@ -318,6 +319,10 @@ def finish_tracks(model: dict[str, Any]) -> None:
         t["album"] = names["albums"].get(t.pop("album_id"), "")
         t["genre"] = names["genres"].get(t.pop("genre_id"), "")
         t["key"] = names["keys"].get(t.pop("key_id"), "")
+        # The artwork row's path (rows are numbered 1.. in file order), so models compare by
+        # which picture a track shows, not by row id.
+        art_id = t.pop("artwork_id")
+        t["artwork"] = model["artwork"][art_id - 1] if art_id else ""
 
 
 TRACK_FIELDS = (
@@ -338,6 +343,7 @@ TRACK_FIELDS = (
     "album_id",
     "genre_id",
     "key_id",
+    "artwork_id",
 )
 
 
@@ -675,11 +681,13 @@ def check_tree(
         rep.fail("readback.playlist.sibling_order", source, msg)
 
 
-def strip_dedupe(want: str, have: str) -> str:
-    """The writer tells two tracks with one file name apart with ` [8 hex digits]`: allow that."""
+def strip_dedupe(want: str, have: str, *, shared: bool) -> str:
+    """Two tracks with one file name are told apart on the stick by ` [8 hex digits]` (the
+    player finds a track's analysis by a hash of its path, so names must not collide). The
+    suffix is accepted only for a name another track shares."""
     stem, dot, ext = want.rpartition(".")
     m = re.fullmatch(re.escape(stem) + r" \[[0-9a-f]{8}\]" + re.escape(dot + ext), have)
-    return want if m else have
+    return want if m and shared else have
 
 
 def check_pdb_tracks(
@@ -687,6 +695,8 @@ def check_pdb_tracks(
 ) -> None:
     want = {t["title"]: t for t in exp["tracks"]}
     got = {t["title"]: t for t in model["tracks"]}
+    same_name = collections.Counter(t["filename"] for t in exp["tracks"])
+    same_name = collections.defaultdict(int, {n: c > 1 for n, c in same_name.items()})
     if len(got) != len(model["tracks"]):
         rep.fail(
             "readback.track.duplicate", source, "duplicate track titles in export.pdb"
@@ -712,7 +722,12 @@ def check_pdb_tracks(
             "key": (e["key"], g["key"]),
             "year": (e["year"], g["year"]),
             "track_number": (e["track_number"], g["track_number"]),
-            "filename": (e["filename"], strip_dedupe(e["filename"], g["filename"])),
+            "filename": (
+                e["filename"],
+                strip_dedupe(
+                    e["filename"], g["filename"], shared=same_name[e["filename"]]
+                ),
+            ),
             "tempo": (e["tempo"], g["tempo"]),
             "sample_rate": (e["sample_rate"], g["sample_rate"]),
             "file_size": (e["size_bytes"], g["file_size"]),
@@ -797,12 +812,20 @@ def check_layout(
                     f"{label}: {kind} file {p.relative_to(root)} missing",
                 )
     for art in model["artwork"]:
-        if not (root / art.lstrip("/")).is_file():
-            rep.fail(
-                "readback.layout.artwork_missing",
-                src,
-                f"artwork {art!r} is not a file on the stick",
-            )
+        for suffix, edge in (("", ARTWORK_SMALL), ("_m", ARTWORK_MEDIUM)):
+            file = root / art.lstrip("/").replace(".jpg", f"{suffix}.jpg")
+            if not file.is_file():
+                rep.fail(
+                    "readback.layout.artwork_missing",
+                    src,
+                    f"artwork {file.name!r} is not a file on the stick",
+                )
+            elif jpeg_size(file.read_bytes()) != (edge, edge):
+                rep.fail(
+                    "readback.layout.artwork_size",
+                    src,
+                    f"{file.name!r} is not a {edge}x{edge} JPEG",
+                )
     on_stick = {
         p.relative_to(root).as_posix()
         for p in (root / "Contents").rglob("*")
@@ -1053,6 +1076,28 @@ FLAC_SYNC = (
 BLOCK_SIZES = {1: 192, 2: 576, 3: 1152, 4: 2304, 5: 4608}
 UTF8_LEADS = ((0x80, 0x7F, 0), (0xE0, 0x1F, 1), (0xF0, 0x0F, 2), (0xF8, 0x07, 3))
 PVB2_POINTS, PVB2_ENTRY_BYTES, MAX_THOUSANDTHS = 400, 20, 999
+
+
+ARTWORK_SMALL, ARTWORK_MEDIUM = 80, 240
+JPEG_MARKER = 0xFF
+
+
+def jpeg_size(data: bytes) -> tuple[int, int] | None:
+    """(width, height) from a JPEG's start-of-frame marker, or None if it is not a JPEG."""
+    if data[:2] != b"\xff\xd8":
+        return None
+    pos = 2
+    while pos + 9 < len(data):
+        if data[pos] != JPEG_MARKER:
+            return None
+        marker = data[pos + 1]
+        if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):  # noqa: PLR2004
+            return (
+                int.from_bytes(data[pos + 7 : pos + 9], "big"),
+                int.from_bytes(data[pos + 5 : pos + 7], "big"),
+            )
+        pos += 2 + int.from_bytes(data[pos + 2 : pos + 4], "big")
+    return None
 
 
 def crc8(data: bytes) -> int:
@@ -1468,7 +1513,15 @@ def diff_models(ours: dict[str, Any], gold: dict[str, Any]) -> dict[str, list[st
         add("pdb.track.missing", title)
     for title in sorted(set(og) - set(gg)):
         add("pdb.track.extra", title)
-    skip = {"id", "analyze_path", "artist_id", "album_id", "genre_id", "key_id"}
+    skip = {
+        "id",
+        "analyze_path",
+        "artist_id",
+        "album_id",
+        "genre_id",
+        "key_id",
+        "artwork_id",
+    }
     for title in sorted(set(og) & set(gg)):
         for f in [
             *(x for x in TRACK_FIELDS if x not in skip),
@@ -1493,6 +1546,46 @@ def diff_models(ours: dict[str, Any], gold: dict[str, Any]) -> dict[str, list[st
     return diffs
 
 
+COVER_COLOUR_TOLERANCE = 40
+COLOUR_CHANNELS = 3
+
+
+def mean_colour(file: Path) -> tuple[int, ...]:
+    """The picture's average colour (RGB), by scaling it to one pixel with ffmpeg."""
+    cmd = ["ffmpeg", "-v", "error", "-i", str(file), "-vf", "scale=1:1"]
+    cmd += ["-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+    proc = subprocess.run(cmd, capture_output=True, check=False)
+    if proc.returncode != 0 or len(proc.stdout) < COLOUR_CHANNELS:
+        msg = f"ffmpeg could not read {file}: {proc.stderr[-500:]!r}"
+        raise VerifyError(msg)
+    raw = proc.stdout
+    return tuple(raw[:3])
+
+
+def diff_cover(
+    title: str,
+    ours: tuple[Path, str],
+    gold: tuple[Path, str],
+    add: Callable[[str, str], None],
+) -> None:
+    """Same tracks have a cover, and it is the same picture. Rekordbox numbers its artwork rows
+    in an order of its own, so the rows are compared by the picture they show, not by name."""
+    (o_root, o_art), (g_root, g_art) = ours, gold
+    if bool(o_art) != bool(g_art):
+        add("pdb.track.field.artwork", f"{title}: golden {g_art!r}, ours {o_art!r}")
+        return
+    if not o_art:
+        return
+    for suffix in ("", "_m"):
+        o = mean_colour(o_root / o_art.lstrip("/").replace(".jpg", f"{suffix}.jpg"))
+        g = mean_colour(g_root / g_art.lstrip("/").replace(".jpg", f"{suffix}.jpg"))
+        if max(abs(a - b) for a, b in zip(o, g, strict=True)) > COVER_COLOUR_TOLERANCE:
+            add(
+                "artwork.colour",
+                f"{title}: golden colour {g}, ours {o} ({suffix or 'small'})",
+            )
+
+
 def diff_anlz(
     ours_root: Path,
     ours: dict[str, Any],
@@ -1508,6 +1601,12 @@ def diff_anlz(
     same: dict[str, list[float]] = {}
     err: dict[str, list[float]] = {}
     for title in sorted(set(og) & set(gg)):
+        diff_cover(
+            title,
+            (ours_root, og[title]["artwork"]),
+            (gold_root, gg[title]["artwork"]),
+            add,
+        )
         op = anlz_paths(ours_root, og[title]["analyze_path"])
         gp = anlz_paths(gold_root, gg[title]["analyze_path"])
         for kind in ("DAT", "EXT", "2EX"):
@@ -1890,6 +1989,11 @@ def mutate_pvb2(root: Path, rd: Readers) -> None:
     ext.write_bytes(bytes(data))
 
 
+def mutate_artwork(root: Path, rd: Readers) -> None:  # noqa: ARG001
+    """Lose one cover image's medium size."""
+    (root / "PIONEER/Artwork/00001/a1_m.jpg").unlink()
+
+
 def mutate_beat(root: Path, rd: Readers) -> None:
     """Shift one beat of Neon Corridor's grid by 5 ms."""
     dat = _anlz_of(root, rd, "Neon Corridor", "DAT")
@@ -1921,6 +2025,7 @@ MUTATIONS: dict[str, Callable[[Path, Readers], None]] = {
     "PWAV preview waveform zeroed": mutate_waveform,
     "3-band detail waveform (.2EX PWV7) zeroed": mutate_pwv7,
     "FLAC seek index (PVB2) out of order": mutate_pvb2,
+    "a cover image missing": mutate_artwork,
     "one beat of the grid moved by 5 ms": mutate_beat,
     "an ANLZ .EXT file missing": mutate_drop_anlz,
     "an audio file missing (a PDB path leads nowhere)": mutate_audio,

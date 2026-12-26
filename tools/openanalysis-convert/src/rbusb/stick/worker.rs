@@ -26,6 +26,10 @@ pub(super) struct WorkerOut {
     pub(super) dat_sha256: String,
     pub(super) ext_sha256: String,
     pub(super) ex2_sha256: Option<String>,
+    /// The picture embedded in the audio, as the two JPEGs for the stick.
+    pub(super) cover: Option<super::artwork::Cover>,
+    /// The audio file's own bitrate, for tracks whose document says none.
+    pub(super) bitrate_kbps: Option<u32>,
 }
 
 /// Copy (if needed) and write ANLZ for one track, from what the caller supplied.
@@ -175,5 +179,7 @@ pub(super) fn export_track(
         dat_sha256,
         ext_sha256,
         ex2_sha256,
+        cover: super::artwork::read_cover(&dest),
+        bitrate_kbps: super::audio_info::read_bitrate(&dest),
     })
 }

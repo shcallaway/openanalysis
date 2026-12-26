@@ -100,9 +100,9 @@ sizes; byte offsets depend on the encoder that made the corpus audio.
 
 ### Broken exports (`--self-test`)
 
-Copies of the good stick are damaged ten ways and each must fail the run: `export.pdb`
+Copies of the good stick are damaged eleven ways and each must fail the run: `export.pdb`
 truncated, two playlist entries swapped, a wrong BPM in a track row, a hot cue moved 5 ms, the
-PWAV waveform zeroed, the `.2EX` PWV7 waveform zeroed, a FLAC seek index (PVB2) out of order, one beat moved 5 ms, an ANLZ `.EXT`
+PWAV waveform zeroed, the `.2EX` PWV7 waveform zeroed, a FLAC seek index (PVB2) out of order, a cover image missing, one beat moved 5 ms, an ANLZ `.EXT`
 missing, an audio file missing.
 
 ### Capturing a new golden
