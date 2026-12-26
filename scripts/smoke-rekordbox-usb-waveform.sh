@@ -4,7 +4,7 @@
 # must carry waveform sections for that track only (derived from the stored file, nothing
 # computed), the loss report must name the tracks without one, a stale waveform must be refused,
 # and reading the stick back must give a valid stored waveform that equals the original on the
-# stick's coarse steps (5-bit height, 3-bit colour) and writes to the same stick again.
+# stick's coarse steps (5-bit height, 7-bit bands from the .2EX file) and writes to the same stick again.
 # Usage: scripts/smoke-rekordbox-usb-waveform.sh [path/to/openanalysis]
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
@@ -46,6 +46,9 @@ grep -q "packed from the stored detail waveform" "$tmp/write.log" || fail "loss 
 grep -q "no waveform stored or supplied" "$tmp/write.log" || fail "loss report does not name the tracks without a waveform"
 with=$(grep -rlE "PWV5" "$tmp/stick1/PIONEER/USBANLZ" | wc -l)
 [ "$with" -eq 1 ] || fail "expected waveform sections in exactly one EXT file, got $with"
+two=$(find "$tmp/stick1/PIONEER/USBANLZ" -name ANLZ0000.2EX | wc -l)
+[ "$two" -eq 1 ] || fail "expected a .2EX file for exactly one track, got $two"
+for s in PWV6 PWV7 PWVC; do grep -rl "$s" "$tmp/stick1/PIONEER/USBANLZ" --include=ANLZ0000.2EX > /dev/null || fail "no $s section"; done
 for s in PWAV PWV2; do grep -rl "$s" "$tmp/stick1/PIONEER/USBANLZ" --include=ANLZ0000.DAT > /dev/null || fail "no $s section"; done
 for s in PWV3 PWV4 PWV5; do grep -rl "$s" "$tmp/stick1/PIONEER/USBANLZ" --include=ANLZ0000.EXT > /dev/null || fail "no $s section"; done
 "$bin" convert "$tmp/a.oa.json" --to rekordbox-usb -o "$tmp/stick2" 2> /dev/null || fail "second write"
@@ -84,7 +87,7 @@ def step(v, bits_max):  # what the stick keeps: v quantised to bits_max steps, w
     return (((v * bits_max + 127) // 255) * 255 + bits_max // 2) // bits_max
 bad = 0
 for i in range(0, len(orig), 4):
-    want = (step(orig[i], 31), step(orig[i+1], 7), step(orig[i+2], 7), step(orig[i+3], 7))
+    want = (step(orig[i], 31), step(orig[i+1], 127), step(orig[i+2], 127), step(orig[i+3], 127))
     if tuple(got[i:i+4]) != want:
         bad += 1
 if bad:

@@ -96,6 +96,9 @@ MAX_CLOCK_OFFSET_MS = (
     60  # Rekordbox's clock runs a few ms behind gapless time for MP3 and MP4
 )
 WAVE_PWAV, WAVE_PWV2, WAVE_PWV4 = 400, 100, 1200
+# Colour-preview waveforms the writer fits to Rekordbox's (the method is unpublished): mean
+# absolute error per byte, against Rekordbox's own file, that still counts as the same shape.
+APPROX_WAVES = {"PWV4": 12.0, "PWV6": 5.0}
 
 
 def say(
@@ -547,9 +550,11 @@ def load_expected(doc_path: Path) -> dict[str, Any]:
         grid = (t.get("analysis") or {}).get("grid")
         wf = (t.get("analysis") or {}).get("waveform_detail")
         points: list[int] | None = None
+        bands: list[int] | None = None
         if wf:
             raw = (doc_path.parent / wf["path"]).read_bytes()
             points = list(raw[0::4])  # bands are interleaved all, low, mid, high
+            bands = [v for i, v in enumerate(raw) if i % 4]  # low, mid, high per point
         duration = t["audio"].get("duration", 0.0)
         beats = expected_beats(grid, duration) if grid else []
         exp = {
@@ -573,6 +578,7 @@ def load_expected(doc_path: Path) -> dict[str, Any]:
             "beats": beats,
             "cues": [c for c in t.get("cues", []) if not c.get("role")],
             "wave": points,
+            "bands": bands,
         }
         by_id[t["id"]] = exp
         tracks.append(exp)
@@ -842,13 +848,13 @@ def pyrekordbox_read(path: Path) -> dict[str, Any]:
                 )
                 for e in c.entries
             )
-        elif tag.type in ("PWAV", "PWV2", "PWV3", "PWV4", "PWV5"):
+        elif tag.type in ("PWAV", "PWV2", "PWV3", "PWV4", "PWV5", "PWV6", "PWV7"):
             out.setdefault("wave", {})[tag.type] = wave_values(tag.type, c.entries)
     return out
 
 
 def wave_values(kind: str, entries: Opaque) -> list[int]:
-    if kind == "PWV4":
+    if kind in ("PWV4", "PWV6", "PWV7"):
         return list(bytes(entries))
     return [int(e) for e in entries]
 
@@ -891,10 +897,13 @@ def check_pyrekordbox(
                 f"{e['title']!r}: parse error: {err!r}"[:300],
             )
             continue
-        anlz[e["title"]] = {"DAT": dat, "EXT": ext}
+        ex2 = (
+            pyrekordbox_read(paths["2EX"]) if paths["2EX"].is_file() else {"tags": []}
+        )
+        anlz[e["title"]] = {"DAT": dat, "EXT": ext, "2EX": ex2}
         offset = check_beats(src, e, dat, rep)
         check_cues(src, e, dat, ext, offset, rep)
-        check_waveforms(src, e, dat, ext, rep)
+        check_waveforms(src, e, dat, ext, rep, ex2)
     return anlz
 
 
@@ -1026,12 +1035,17 @@ def hex_rgb(color: str) -> tuple[int, int, int]:
 
 
 def check_waveforms(
-    src: str, e: dict[str, Any], dat: dict[str, Any], ext: dict[str, Any], rep: Report
+    src: str,
+    e: dict[str, Any],
+    dat: dict[str, Any],
+    ext: dict[str, Any],
+    rep: Report,
+    ex2: dict[str, Any],
 ) -> None:
     """Preview, colour and detail waveforms against the stored detail waveform."""
     title, pts = e["title"], e["wave"]
-    wave = {**dat.get("wave", {}), **ext.get("wave", {})}
-    for kind in ("PWAV", "PWV2", "PWV3", "PWV4", "PWV5"):
+    wave = {**dat.get("wave", {}), **ext.get("wave", {}), **ex2.get("wave", {})}
+    for kind in ("PWAV", "PWV2", "PWV3", "PWV4", "PWV5", "PWV6", "PWV7"):
         if pts is not None and kind not in wave:
             rep.fail(
                 "readback.wave.missing",
@@ -1068,6 +1082,22 @@ def check_waveforms(
                 src,
                 f"{title!r}: {kind} heights differ from the stored waveform in {bad} of {len(want)} columns",
             )
+    # The 3-band detail (.2EX) is the stored low, mid and high bands on 0..=127, exactly.
+    if "PWV7" in wave and e["bands"] is not None:
+        want7 = [q(v, 127) for v in e["bands"]]
+        if wave["PWV7"] != want7:
+            bad = sum(a != b for a, b in zip(wave["PWV7"], want7, strict=False))
+            rep.fail(
+                "readback.wave.PWV7",
+                src,
+                f"{title!r}: PWV7 differs from the stored bands in {bad} of {len(want7)} values",
+            )
+    if "PWV6" in wave and len(wave["PWV6"]) != WAVE_PWV4 * 3:
+        rep.fail(
+            "readback.wave.PWV6",
+            src,
+            f"{title!r}: PWV6 has {len(wave['PWV6'])} bytes, expected {WAVE_PWV4 * 3}",
+        )
     if "PWV4" in wave and len(wave["PWV4"]) != WAVE_PWV4 * 6:
         rep.fail(
             "readback.wave.PWV4",
@@ -1332,6 +1362,11 @@ def diff_anlz(
         if worst < 1.0:
             mean_err = sum(err[tag]) / len(err[tag])
             what = "heights" if tag in ("PWAV", "PWV3", "PWV5") else "values"
+            if tag in APPROX_WAVES and mean_err > APPROX_WAVES[tag]:
+                add(
+                    f"anlz.wave.{tag}.error_too_large",
+                    f"mean error {mean_err:.2f} against Rekordbox's, allowed {APPROX_WAVES[tag]}",
+                )
             add(
                 f"anlz.wave.{tag}.values",
                 f"{what} equal to Rekordbox's: worst track {worst:.0%}, mean {sum(fractions) / len(fractions):.0%} over {len(fractions)} tracks; mean error {mean_err:.2f}",
@@ -1654,6 +1689,14 @@ def mutate_waveform(root: Path, rd: Readers) -> None:
     dat.write_bytes(bytes(data))
 
 
+def mutate_pwv7(root: Path, rd: Readers) -> None:
+    ex2 = _anlz_of(root, rd, "Neon Corridor", "2EX")
+    data = bytearray(ex2.read_bytes())
+    at = data.find(b"PWV7")
+    data[at + 24 : at + 24 + 300] = bytes(300)
+    ex2.write_bytes(bytes(data))
+
+
 def mutate_beat(root: Path, rd: Readers) -> None:
     """Shift one beat of Neon Corridor's grid by 5 ms."""
     dat = _anlz_of(root, rd, "Neon Corridor", "DAT")
@@ -1683,6 +1726,7 @@ MUTATIONS: dict[str, Callable[[Path, Readers], None]] = {
     "wrong BPM in a track row": mutate_bpm,
     "hot cue moved by 5 ms in the ANLZ file": mutate_cue,
     "PWAV preview waveform zeroed": mutate_waveform,
+    "3-band detail waveform (.2EX PWV7) zeroed": mutate_pwv7,
     "one beat of the grid moved by 5 ms": mutate_beat,
     "an ANLZ .EXT file missing": mutate_drop_anlz,
     "an audio file missing (a PDB path leads nowhere)": mutate_audio,

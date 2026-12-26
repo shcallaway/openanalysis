@@ -15,8 +15,10 @@
 //!   the points a column covers, so a peak never disappears.
 //! - Whiteness (PWAV, PWV3, PWV4) is the share of `mid` and `high` in the three bands. It is a
 //!   display value Rekordbox derives its own way, so it can differ from what Rekordbox made.
-//! - Only PWV5 (150 points per second, 3-bit colour per band) can be read back into a stored
-//!   waveform; a stick with no PWV5 yields none. The newer PWV6/PWV7 sections are not read.
+//! - PWV5 (150 points per second) and PWV7 (the `.2EX` 3-band detail) can be read back into a
+//!   stored waveform; a stick with no PWV5 yields none. PWV7, when present, gives the bands at
+//!   full precision; PWV5's colour is a display value derived from them and is not read as
+//!   bands then. PWV6 (a preview) is not read.
 
 use crate::rbusb::stick::Waveforms;
 use openanalysis::{Track, WaveformDetail};
@@ -118,7 +120,89 @@ fn mono(p: &Point) -> u8 {
     u8::try_from(h | (w << 5)).unwrap_or(u8::MAX)
 }
 
-/// The five Rekordbox waveform sections of a stored detail waveform.
+/// `n` columns over `pts`: the mean and the largest value of every band over the points a
+/// column covers, as `(mean, max)` per band. Same windows as [`columns`].
+fn windows(pts: &[Point], n: usize) -> Vec<([f64; BANDS], [f64; BANDS])> {
+    (0..n)
+        .map(|j| {
+            let mut sum = [0f64; BANDS];
+            let mut max = [0f64; BANDS];
+            let mut count = 0f64;
+            if !pts.is_empty() {
+                let lo = (j * pts.len() / n).min(pts.len() - 1);
+                let hi = ((j + 1) * pts.len() / n).clamp(lo + 1, pts.len());
+                count = (hi - lo) as f64;
+                for p in &pts[lo..hi] {
+                    for i in 0..BANDS {
+                        sum[i] += f64::from(p[i]);
+                        max[i] = max[i].max(f64::from(p[i]));
+                    }
+                }
+            }
+            let mean = sum.map(|v| if count > 0.0 { v / count } else { 0.0 });
+            (mean, max)
+        })
+        .collect()
+}
+
+fn byte(v: f64, top: u8) -> u8 {
+    v.round().clamp(0.0, f64::from(top)) as u8
+}
+
+/// Scale a byte (0..=255) to 0..=127 for a colour-preview or 3-band value.
+fn to127(v: f64) -> f64 {
+    v * 127.0 / 255.0
+}
+
+/// One PWV4 column (colour preview, 6 bytes) from the windowed bands. Rekordbox computes
+/// these from the audio with a method that is not published; this is a least-squares fit to
+/// the 22 tracks of `fixtures/rekordbox-golden` (heights in 5 bits, bands in 0..=127), so
+/// the values follow the same shape and range as Rekordbox's but are not equal to them.
+/// Bytes: 0 and 2 follow the height, 1 is its complement-like partner, 3-5 are the low, mid
+/// and high band.
+fn pwv4_column(mean: &[f64; BANDS], max: &[f64; BANDS]) -> [u8; 6] {
+    let (hm, hx) = (mean[0] * 31.0 / 255.0, max[0] * 31.0 / 255.0);
+    let (m, x) = (mean.map(to127), max.map(to127));
+    [
+        byte(28.278 + 2.775 * hx + 0.835 * hm, 127),
+        byte(221.057 - 2.914 * hx + 0.058 * hm, 255),
+        byte(26.301 + 3.163 * hx + 0.536 * hm, 127),
+        byte(-1.956 - 0.097 * m[1] + 1.020 * x[1], 127),
+        byte(0.175 + 0.023 * m[2] + 0.169 * x[2], 127),
+        byte(-0.011 + 0.026 * m[3] + 0.584 * x[3], 127),
+    ]
+}
+
+/// One PWV6 column (3-band preview, 3 bytes), fitted the same way as [`pwv4_column`].
+fn pwv6_column(mean: &[f64; BANDS], max: &[f64; BANDS]) -> [u8; 3] {
+    let (m, x) = (mean.map(to127), max.map(to127));
+    [
+        byte(7.487 + 0.357 * m[1] - 0.027 * x[1], 127),
+        byte(7.584 + 0.481 * m[2] - 0.082 * x[2], 127),
+        byte(0.426 + 0.834 * m[3] + 0.143 * x[3], 127),
+    ]
+}
+
+/// The PWV5 colour (red, green, blue, 3 bits each) of a point. Rekordbox derives it from
+/// the share of each band with a method that is not published; this is a least-squares fit
+/// to the golden corpus on the bands' ratios to the loudest one (mean error about 0.4 of
+/// one step of 7). A point with no energy is white, as Rekordbox draws silence.
+fn pwv5_colour(p: &Point) -> (u32, u32, u32) {
+    let (a, b, c) = (f64::from(p[1]), f64::from(p[2]), f64::from(p[3]));
+    let m = a.max(b).max(c);
+    if m == 0.0 {
+        return (7, 7, 7);
+    }
+    let (a, b, c) = (a / m, b / m, c / m);
+    let step = |v: f64| u32::from(byte(v, 7));
+    (
+        step(4.04 + 3.86 * a - 2.02 * b + 1.39 * c),
+        step(4.87 - 6.04 * a + 3.32 * b + 0.21 * c),
+        step(2.78 - 2.47 * a - 0.44 * b + 8.68 * c),
+    )
+}
+
+/// The Rekordbox waveform sections of a stored detail waveform.
 pub fn pack(detail: &[u8]) -> Waveforms {
     let pts = points(detail);
     let pwav = columns(&pts, 400).iter().map(mono).collect();
@@ -128,23 +212,25 @@ pub fn pack(detail: &[u8]) -> Waveforms {
         .collect();
     let pwv3 = pts.iter().map(mono).collect();
     let mut pwv4 = Vec::with_capacity(1200 * 6);
-    for p in columns(&pts, 1200) {
-        let w = u8::try_from(whiteness(p[1], p[2], p[3], 127)).unwrap_or(127);
-        pwv4.extend_from_slice(&[
-            w,
-            w / 2,
-            u8::try_from(q(p[0], 127)).unwrap_or(127),
+    let mut pwv6 = Vec::with_capacity(1200 * 3);
+    for (mean, max) in windows(&pts, 1200) {
+        pwv4.extend_from_slice(&pwv4_column(&mean, &max));
+        pwv6.extend_from_slice(&pwv6_column(&mean, &max));
+    }
+    let mut pwv5 = Vec::with_capacity(pts.len() * 2);
+    let mut pwv7 = Vec::with_capacity(pts.len() * 3);
+    for p in &pts {
+        // Rekordbox's layout (crate-digger, rekordcrate, pyrekordbox): one big-endian word,
+        // red bits 15-13, green 12-10, blue 9-7, height 6-2, bits 1-0 zero.
+        let (r, g, b) = pwv5_colour(p);
+        let v = (r << 13) | (g << 10) | (b << 7) | (q(p[0], 31) << 2);
+        pwv5.extend_from_slice(&u16::try_from(v).unwrap_or(u16::MAX).to_be_bytes());
+        // The 3-band detail waveform (CDJ-3000): low, mid, high on 0..=127.
+        pwv7.extend_from_slice(&[
             u8::try_from(q(p[1], 127)).unwrap_or(127),
             u8::try_from(q(p[2], 127)).unwrap_or(127),
             u8::try_from(q(p[3], 127)).unwrap_or(127),
         ]);
-    }
-    let mut pwv5 = Vec::with_capacity(pts.len() * 2);
-    for p in &pts {
-        // Rekordbox's layout (crate-digger, rekordcrate, pyrekordbox): one big-endian word,
-        // red bits 15-13, green 12-10, blue 9-7, height 6-2, bits 1-0 zero.
-        let v = (q(p[1], 7) << 13) | (q(p[2], 7) << 10) | (q(p[3], 7) << 7) | (q(p[0], 31) << 2);
-        pwv5.extend_from_slice(&u16::try_from(v).unwrap_or(u16::MAX).to_be_bytes());
     }
     Waveforms {
         pwav,
@@ -152,6 +238,8 @@ pub fn pack(detail: &[u8]) -> Waveforms {
         pwv3,
         pwv4,
         pwv5,
+        pwv6,
+        pwv7,
     }
 }
 
@@ -172,6 +260,23 @@ pub fn unpack_pwv5(data: &[u8]) -> Vec<u8> {
             widen((v >> 10) & 7, 7),
             widen((v >> 7) & 7, 7),
         ]);
+    }
+    out
+}
+
+/// A stored detail waveform from a stick's PWV5 and, when the `.2EX` file has one, its PWV7.
+/// PWV7 holds the three bands on 0..=127 at full precision, so it gives `low`, `mid` and
+/// `high`; PWV5 gives `all` (its colour is a derived display value, not the bands). Without a
+/// PWV7 of the same length, everything comes from PWV5 as in [`unpack_pwv5`].
+pub fn unpack_detail(pwv5: &[u8], pwv7: Option<&[u8]>) -> Vec<u8> {
+    let mut out = unpack_pwv5(pwv5);
+    let Some(p7) = pwv7.filter(|p| p.len() == pwv5.len() / 2 * 3) else {
+        return out;
+    };
+    for (o, c) in out.chunks_exact_mut(BANDS).zip(p7.chunks_exact(3)) {
+        for (dst, v) in o[1..].iter_mut().zip(c) {
+            *dst = widen(u32::from(*v).min(127), 127);
+        }
     }
     out
 }

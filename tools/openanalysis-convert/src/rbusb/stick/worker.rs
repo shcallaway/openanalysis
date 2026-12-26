@@ -6,7 +6,7 @@ use std::path::Path;
 use super::cues::build_cue_lists;
 use super::paths::device_paths;
 use super::StickTrack;
-use crate::rbusb::anlz::{write_dat, write_ext, DatContent, ExtContent};
+use crate::rbusb::anlz::{write_2ex, write_dat, write_ext, DatContent, Ex2Content, ExtContent};
 use crate::rbusb::error::RbError;
 
 /// Per-track output of the parallel worker phase; everything the sequential
@@ -25,6 +25,7 @@ pub(super) struct WorkerOut {
     pub(super) filename: String,
     pub(super) dat_sha256: String,
     pub(super) ext_sha256: String,
+    pub(super) ex2_sha256: Option<String>,
 }
 
 /// Copy (if needed) and write ANLZ for one track, from what the caller supplied.
@@ -140,6 +141,20 @@ pub(super) fn export_track(
     super::check_cancelled(cancelled)?;
     std::fs::write(anlz_dir.join("ANLZ0000.EXT"), ext)
         .map_err(|e| RbError::Io(format!("write EXT: {e}")))?;
+    let ex2_sha256 = match t.waveforms.as_ref().filter(|w| !w.pwv7.is_empty()) {
+        Some(w) => {
+            let ex2 = write_2ex(&Ex2Content {
+                path: rel_audio.clone(),
+                waveforms: (w.pwv6.clone(), w.pwv7.clone()),
+            });
+            let sha = crate::rbusb::manifest::sha256_hex(&ex2);
+            super::check_cancelled(cancelled)?;
+            std::fs::write(anlz_dir.join("ANLZ0000.2EX"), ex2)
+                .map_err(|e| RbError::Io(format!("write 2EX: {e}")))?;
+            Some(sha)
+        }
+        None => None,
+    };
 
     Ok(WorkerOut {
         file_size,
@@ -152,5 +167,6 @@ pub(super) fn export_track(
         filename,
         dat_sha256,
         ext_sha256,
+        ex2_sha256,
     })
 }

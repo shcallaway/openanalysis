@@ -74,6 +74,9 @@ pub(super) fn assemble_library(
                 let anlz_rel = &o.anlz_rel_dir[1..];
                 anlz_sha256.insert(format!("{anlz_rel}/ANLZ0000.DAT"), o.dat_sha256.clone());
                 anlz_sha256.insert(format!("{anlz_rel}/ANLZ0000.EXT"), o.ext_sha256.clone());
+                if let Some(sha) = &o.ex2_sha256 {
+                    anlz_sha256.insert(format!("{anlz_rel}/ANLZ0000.2EX"), sha.clone());
+                }
                 let row = TrackRow {
                     id,
                     index_shift: (i as u16).wrapping_mul(32),

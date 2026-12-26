@@ -1,12 +1,13 @@
 //! ANLZ (.DAT/.EXT) writer.
 //!
 //! Section inventory and constants mirror Rekordbox 7.2 golden exports:
+//! - `.2EX`:  PPTH, PWV7, PWV6, PWVC (the CDJ-3000's 3-band waveforms)
 //! - `.DAT`:  PPTH, PVBR, PQTZ, PWAV, PWV2, PCOB(hot), PCOB(memory)
 //! - `.EXT`:  PPTH, PWV3, PCOB(hot), PCOB(memory), PCO2(hot), PCO2(memory),
 //!   PWV5, PWV4
 //!
-//! We deliberately skip `PQT2` (extended grid), `PSSI` (phrase) and the
-//! `.2EX` file — newer-generation extras that players don't require.
+//! We deliberately skip `PQT2` (extended grid) and `PSSI` (phrase) — newer-generation
+//! extras that players don't require.
 //!
 //! Cue placement mirrors Rekordbox 7.2 golden exports (M4): the `.DAT`
 //! carries populated classic `PCOB` lists, the `.EXT` keeps its `PCOB`
@@ -380,6 +381,39 @@ fn pwv4(data: &[u8]) -> Vec<u8> {
     section(b"PWV4", &head, data)
 }
 
+fn pwv6(data: &[u8]) -> Vec<u8> {
+    assert_eq!(
+        data.len(),
+        1200 * 3,
+        "PWV6 is fixed at 1200 columns x 3 bytes"
+    );
+    let mut head = Vec::new();
+    be32(&mut head, 3); // entry size
+    be32(&mut head, 1200);
+    section(b"PWV6", &head, data)
+}
+
+fn pwv7(data: &[u8]) -> Vec<u8> {
+    assert_eq!(data.len() % 3, 0, "PWV7 entries are 3 bytes");
+    let mut head = Vec::new();
+    be32(&mut head, 3); // entry size
+    be32(&mut head, (data.len() / 3) as u32);
+    be32(&mut head, 0x0096_0000);
+    section(b"PWV7", &head, data)
+}
+
+/// `PWVC`: three 16-bit numbers Rekordbox writes beside the 3-band waveforms (0x50, a value
+/// that varies from track to track between 0xa4 and 0x111, and 0x1f4). Their meaning is not
+/// published; the writer uses the middle of the range, which only the 3-band display
+/// would use.
+fn pwvc() -> Vec<u8> {
+    let mut content = Vec::new();
+    be16(&mut content, 0x0050);
+    be16(&mut content, 0x00d6);
+    be16(&mut content, 0x01f4);
+    section(b"PWVC", &[0, 0], &content)
+}
+
 fn pwv5(data: &[u8]) -> Vec<u8> {
     assert_eq!(data.len() % 2, 0, "PWV5 entries are 2 bytes");
     let mut head = Vec::new();
@@ -405,6 +439,24 @@ fn pmai(sections: &[Vec<u8>]) -> Vec<u8> {
         out.extend_from_slice(s);
     }
     out
+}
+
+/// Everything needed to write a `.2EX` file (the CDJ-3000's 3-band waveforms).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ex2Content {
+    pub path: String,
+    /// `(PWV6, PWV7)`: 1200 preview columns and 150 per second detail columns, 3 bytes each.
+    pub waveforms: (Vec<u8>, Vec<u8>),
+}
+
+/// Write a complete `.2EX` analysis file: `PPTH`, `PWV7`, `PWV6`, `PWVC` (Rekordbox's order).
+pub fn write_2ex(c: &Ex2Content) -> Vec<u8> {
+    pmai(&[
+        ppth(&c.path),
+        pwv7(&c.waveforms.1),
+        pwv6(&c.waveforms.0),
+        pwvc(),
+    ])
 }
 
 /// Write a complete `.DAT` analysis file.

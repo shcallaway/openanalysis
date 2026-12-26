@@ -153,11 +153,18 @@ pub struct Waveforms {
     pub pwv2: Vec<u8>,
     /// 150 columns/sec: same packing as PWAV.
     pub pwv3: Vec<u8>,
-    /// 1200 columns x 6 bytes: whiteness x2 + 4 band energies.
+    /// 1200 columns x 6 bytes: height-like bytes 0-2, then the low, mid and high band (a fit to
+    /// Rekordbox's values; see `waveform::pwv4_column`).
     pub pwv4: Vec<u8>,
     /// 150 columns/sec x 2 bytes, one big-endian word: red, green, blue (3 bits each, bits
     /// 15-7), height (5 bits, bits 6-2).
     pub pwv5: Vec<u8>,
+    /// 1200 columns x 3 bytes: low, mid, high band (0-127), the `.2EX` colour-free preview.
+    /// Empty writes no `.2EX` file.
+    pub pwv6: Vec<u8>,
+    /// 150 columns/sec x 3 bytes: low, mid, high band (0-127), the CDJ-3000 3-band detail.
+    /// Empty writes no `.2EX` file.
+    pub pwv7: Vec<u8>,
 }
 
 #[derive(Debug, Clone)]
