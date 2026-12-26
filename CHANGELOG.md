@@ -9,6 +9,10 @@
 
 ## Unreleased
 
+## v3.3.0 — 2026-12-26
+
+- **`openanalysis-analyze` reads the file's own tags** (ID3v1/v2 in MP3, WAV and AIFF; Vorbis comments in FLAC and Ogg; MP4 atoms in M4A) into the spec's existing `metadata` fields: title, artists, remixers, album, album artist, genres, label, year, release date, track and disc number and total, comment, rating (1 to 5; unrated stays absent) and the tag's BPM, plus `identity.isrc` and `identity.musicbrainz_recording_id`. Lists stay lists (repeated Vorbis fields, NUL-separated ID3 values, several MP4 `data` atoms); nothing is split on commas or joined. Values that have no spec field are dropped. Tags are only read, never written, and the audio is untouched. Tag values only fill fields that are empty: an existing document's metadata and ids are never overwritten, and a file with no usable tags gets no `metadata`. The spec has no per-field source on `metadata`, so the names of the fields filled from tags are listed in the analyzer's `ext` stamp (`tags`). Uses the `lofty` crate (MIT OR Apache-2.0). Library API: `openanalysis_analyze::tags::{read_tags, FileTags}` and `FileAnalysis::tags`. A file analysed by an older version is analysed again. No change to the specification.
+
 ## v3.2.0 — 2026-12-25
 
 - **`openanalysis-analyze` writes the detail waveform** (spec 1.1, section 10a): in sidecar mode each track gets `<audio file name>.oa.waveform` next to the audio (4-band peak values, 150 points per second, uncompressed, on the `gapless-v1` timeline) and a `waveform_detail` block with the file's sha256 and the audio's `audio_sha256`; such a document declares version 1.1. Library mode writes none. The waveform code moved here from Hypnosis (`openanalysis_analyze::waveform::{compute_detail, on_spec_timeline, …}`), unchanged. A file analysed by an older version is analysed again.

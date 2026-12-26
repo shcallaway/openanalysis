@@ -69,6 +69,8 @@ jobs:
           fi
       - name: Analyzer smoke (valid documents, rerun is a no-op, merge never clobbers)
         run: scripts/smoke-analyze.sh
+      - name: Analyzer reads file tags (MP3, FLAC, M4A, ID3v1; fills empty fields only)
+        run: scripts/smoke-analyze-tags.sh
       - name: Packaging (what crates.io would publish)
         run: cargo package --locked -p openanalysis -p openanalysis-convert -p openanalysis-analyze
       - name: Publish dry run

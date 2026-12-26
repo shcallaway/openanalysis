@@ -7,9 +7,16 @@
 //! spec field (lyrics, cover art, sort orders, vendor frames) are dropped, not parked in `ext`.
 
 use lofty::config::ParseOptions;
-use lofty::file::TaggedFileExt;
+use lofty::file::{AudioFile, FileType, TaggedFileExt};
+use lofty::id3::v2::{Frame, FrameId, Id3v2Tag};
+use lofty::iff::aiff::AiffFile;
+use lofty::iff::wav::WavFile;
+use lofty::mp4::{AtomData, AtomIdent, Mp4File};
+use lofty::mpeg::MpegFile;
 use lofty::probe::Probe;
 use lofty::tag::{Accessor, ItemKey, ItemValue, Tag};
+use std::borrow::Cow;
+use std::fs::File;
 use std::path::Path;
 
 /// What one file's tags say, in spec terms. Every field is absent when the tags do not hold a
@@ -66,8 +73,67 @@ pub fn read_tags(path: &Path) -> Option<FileTags> {
     if tags.is_empty() {
         return None;
     }
-    let out = merge(&tags);
+    let mut out = merge(&tags);
+    // lofty keeps ID3v2 POPM frames out of its generic tag, so read them from the ID3v2 tag.
+    out.rating = out.rating.or_else(|| popm_rating(path, tagged.file_type()));
+    if tagged.file_type() == FileType::Mp4 {
+        mp4_supplement(path, &mut out);
+    }
     (!out.is_empty()).then_some(out)
+}
+
+/// lofty's generic tag keeps one value of a multi-value MP4 atom and drops the integer `tmpo`
+/// tempo, so read those from the `ilst` atoms: every `data` child of the artist and genre atoms,
+/// and the tempo.
+fn mp4_supplement(path: &Path, out: &mut FileTags) {
+    let options = ParseOptions::new().read_properties(false);
+    let Ok(mut file) = File::open(path) else {
+        return;
+    };
+    let Ok(mp4) = Mp4File::read_from(&mut file, options) else {
+        return;
+    };
+    let Some(ilst) = mp4.ilst() else {
+        return;
+    };
+    let values = |fourcc: [u8; 4]| -> Option<Vec<String>> {
+        let atom = ilst.get(&AtomIdent::Fourcc(fourcc))?;
+        let mut vals: Vec<String> = Vec::new();
+        for d in atom.data() {
+            if let AtomData::UTF8(t) | AtomData::UTF16(t) = d {
+                for part in t.split('\0') {
+                    let part = part.trim();
+                    if !part.is_empty() && !vals.iter().any(|v| v == part) {
+                        vals.push(part.to_string());
+                    }
+                }
+            }
+        }
+        (!vals.is_empty()).then_some(vals)
+    };
+    for (fourcc, field) in [
+        (*b"\xa9ART", &mut out.artists),
+        (*b"\xa9gen", &mut out.genres),
+    ] {
+        if let Some(v) = values(fourcc) {
+            if field.as_ref().is_none_or(|old| v.len() > old.len()) {
+                *field = Some(v);
+            }
+        }
+    }
+    if out.bpm.is_none() {
+        let tempo = ilst
+            .get(&AtomIdent::Fourcc(*b"tmpo"))
+            .and_then(|a| {
+                a.data().find_map(|d| match d {
+                    AtomData::SignedInteger(n) => Some(f64::from(*n)),
+                    AtomData::UnsignedInteger(n) => Some(f64::from(*n)),
+                    _ => None,
+                })
+            })
+            .filter(|v| (20.0..=999.0).contains(v));
+        out.bpm = tempo;
+    }
 }
 
 fn merge(tags: &[&Tag]) -> FileTags {
@@ -195,18 +261,36 @@ fn days_in(year: u32, month: u32) -> u32 {
     }
 }
 
-/// Stars from the tag's rating. ID3 POPM (a byte, 0 unrated) uses the common five-band
-/// mapping; Vorbis and MP4 text ratings are 1-5 stars, a 0-100 scale, or a 0-1 fraction.
+/// Stars from a text rating (Vorbis `RATING`, MP4): 1-5 stars, a 0-100 scale, or a 0-1 fraction.
 fn rating_of(tag: &Tag) -> Option<u8> {
-    let item = tag.get(&ItemKey::Popularimeter)?;
-    match item.value() {
-        ItemValue::Binary(b) => {
-            // POPM: owner email, NUL, rating byte, play counter.
-            let at = b.iter().position(|&x| x == 0)?;
-            popm_stars(*b.get(at + 1)?)
-        }
+    match tag.get(&ItemKey::Popularimeter)?.value() {
         ItemValue::Text(t) => text_stars(t),
-        ItemValue::Locator(_) => None,
+        _ => None,
+    }
+}
+
+/// The first rated POPM frame of the file's ID3v2 tag (MP3, WAV, AIFF), as stars.
+fn popm_rating(path: &Path, file_type: FileType) -> Option<u8> {
+    let mut file = File::open(path).ok()?;
+    let options = ParseOptions::new().read_properties(false);
+    let id3: Id3v2Tag = match file_type {
+        FileType::Mpeg => MpegFile::read_from(&mut file, options)
+            .ok()?
+            .id3v2()?
+            .clone(),
+        FileType::Wav => WavFile::read_from(&mut file, options)
+            .ok()?
+            .id3v2()?
+            .clone(),
+        FileType::Aiff => AiffFile::read_from(&mut file, options)
+            .ok()?
+            .id3v2()?
+            .clone(),
+        _ => return None,
+    };
+    match id3.get(&FrameId::Valid(Cow::Borrowed("POPM")))? {
+        Frame::Popularimeter(p) => popm_stars(p.rating),
+        _ => None,
     }
 }
 

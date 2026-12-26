@@ -191,7 +191,7 @@ def main() -> None:
     _ = (out / "tagged.mp3").write_bytes(mp3((src / "click-lame-header.mp3").read_bytes()))
     _ = (out / "tagged-v1.mp3").write_bytes(mp3_v1((src / "click-lame-header.mp3").read_bytes()))
     _ = (out / "tagged.flac").write_bytes(flac((src / "click-44k.flac").read_bytes()))
-    _ = (out / "tagged.m4a").write_bytes(m4a((src / "click-aac-apple.m4a").read_bytes()))
+    _ = (out / "tagged.m4a").write_bytes(m4a((src / "click-aac-editlist.m4a").read_bytes()))
 
 
 main()
