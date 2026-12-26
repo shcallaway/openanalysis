@@ -155,7 +155,8 @@ pub struct Waveforms {
     pub pwv3: Vec<u8>,
     /// 1200 columns x 6 bytes: whiteness x2 + 4 band energies.
     pub pwv4: Vec<u8>,
-    /// 150 columns/sec x 2 bytes: RGB333 + height.
+    /// 150 columns/sec x 2 bytes, one big-endian word: red, green, blue (3 bits each, bits
+    /// 15-7), height (5 bits, bits 6-2).
     pub pwv5: Vec<u8>,
 }
 

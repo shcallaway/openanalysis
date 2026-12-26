@@ -141,8 +141,10 @@ pub fn pack(detail: &[u8]) -> Waveforms {
     }
     let mut pwv5 = Vec::with_capacity(pts.len() * 2);
     for p in &pts {
-        let v = q(p[1], 7) | (q(p[2], 7) << 3) | (q(p[3], 7) << 6) | (q(p[0], 31) << 9);
-        pwv5.extend_from_slice(&u16::try_from(v).unwrap_or(u16::MAX).to_le_bytes());
+        // Rekordbox's layout (crate-digger, rekordcrate, pyrekordbox): one big-endian word,
+        // red bits 15-13, green 12-10, blue 9-7, height 6-2, bits 1-0 zero.
+        let v = (q(p[1], 7) << 13) | (q(p[2], 7) << 10) | (q(p[3], 7) << 7) | (q(p[0], 31) << 2);
+        pwv5.extend_from_slice(&u16::try_from(v).unwrap_or(u16::MAX).to_be_bytes());
     }
     Waveforms {
         pwav,
@@ -157,17 +159,18 @@ fn widen(v: u32, max: u32) -> u8 {
     u8::try_from((v * 255 + max / 2) / max).unwrap_or(u8::MAX)
 }
 
-/// A stored detail waveform from a stick's PWV5 section (2 bytes per point, little endian:
-/// red = `low`, green = `mid`, blue = `high` at 3 bits, height = `all` at 5 bits).
+/// A stored detail waveform from a stick's PWV5 section (2 bytes per point, one big-endian
+/// word: red = `low` bits 15-13, green = `mid` bits 12-10, blue = `high` bits 9-7, height =
+/// `all` bits 6-2).
 pub fn unpack_pwv5(data: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(data.len() / 2 * BANDS);
     for c in data.chunks_exact(2) {
-        let v = u32::from(u16::from_le_bytes([c[0], c[1]]));
+        let v = u32::from(u16::from_be_bytes([c[0], c[1]]));
         out.extend_from_slice(&[
-            widen((v >> 9) & 31, 31),
-            widen(v & 7, 7),
-            widen((v >> 3) & 7, 7),
-            widen((v >> 6) & 7, 7),
+            widen((v >> 2) & 31, 31),
+            widen((v >> 13) & 7, 7),
+            widen((v >> 10) & 7, 7),
+            widen((v >> 7) & 7, 7),
         ]);
     }
     out

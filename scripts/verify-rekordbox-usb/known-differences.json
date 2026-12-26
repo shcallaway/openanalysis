@@ -31,17 +31,9 @@
     "reason": "Same as PWAV: the 100-column tiny preview is derived from the detail waveform, not the audio.",
     "example": "[golden] x1: values equal to Rekordbox's: worst track 20%, mean 72% over 22 tracks; mean error 0.70"
   },
-  "golden.anlz.wave.PWV3.values": {
-    "reason": "WRITER BUG, found here. The detail waveform handed to the writer was decoded from Rekordbox's PWV5 with a different bit layout (see readback.wave.PWV5_layout), so PWV3 heights are off (mean error about 3 of 31).",
-    "example": "[golden] x1: heights equal to Rekordbox's: worst track 13%, mean 28% over 22 tracks; mean error 2.94"
-  },
   "golden.anlz.wave.PWV4.values": {
     "reason": "WRITER DIFFERENCE, unmeasured on hardware. The 6 bytes of a PWV4 column mean something other than what the writer puts in them: Rekordbox's values reach 233 where the writer's stop at 127. The colour preview needs a look on a device that draws it.",
     "example": "[golden] x1: values equal to Rekordbox's: worst track 0%, mean 1% over 22 tracks; mean error 62.80"
-  },
-  "golden.anlz.wave.PWV5.values": {
-    "reason": "WRITER BUG, found here. See readback.wave.PWV5_layout: the writer packs PWV5 columns in a bit layout that is not Rekordbox's.",
-    "example": "[golden] x1: heights equal to Rekordbox's: worst track 89%, mean 94% over 22 tracks; mean error 1.03"
   },
   "golden.pdb.rows.artwork": {
     "reason": "WRITER GAP. Rekordbox extracted 4 cover images into PIONEER/Artwork and wrote 4 artwork rows; the writer writes no artwork (the openanalysis document carries none), so tracks show no cover.",
@@ -71,8 +63,8 @@
     "reason": "Accepted limit of the reader, not of the stick. rekordcrate 0.3 cannot parse a cue list that has a cue_type of 1 (a plain cue, which Rekordbox itself writes) or a cue with an empty name stored as length 0 (also what Rekordbox writes), so it rejects the ANLZ files of tracks that have cues. The message names the cause; Rekordbox's own golden export fails the same way on 8 ANLZ files. The cues in those files are read and compared by pyrekordbox instead. Any other rekordcrate parse failure is not covered by this entry.",
     "example": "'Neon Corridor': ANLZ0000.DAT does not parse (Unexpected value for enum: 1)"
   },
-  "readback.wave.PWV5_layout": {
-    "reason": "WRITER BUG, found here (not fixed in this change). A PWV5 column is 3 bits red, green, blue and 5 bits of height (as pyrekordbox and Deep Symmetry's file-format analysis read it). The writer packs low/mid/high at bits 0-8 and the height at bits 9-13 of a little-endian word, so read the published way every height is half of PWV3's and the colours are wrong. Rekordbox's own file passes this check. The stick reader (openanalysis convert --from rekordbox-usb) unpacks with the same wrong layout, which is why the golden round trip looks self-consistent.",
-    "example": "[pyrekordbox] 'Cinder Line': PWV5 heights (published layout) disagree with PWV3: correlation 1.00, first columns [13, 4, 6, 15, 1, 2] vs [26, 8, 12, 30, 2, 4]"
+  "golden.anlz.wave.PWV3.values": {
+    "reason": "Intentional, a limit of the document. The document stores one height per detail point, and the stick reader takes it from PWV5. Rekordbox's own PWV3 and PWV5 heights agree on 91% of columns and differ, mostly by one step of 31, on the rest, so one stored height cannot reproduce both. The writer writes the same height into both sections; PWV5 matches Rekordbox's, PWV3 is within 1 step on almost every column.",
+    "example": "[golden] x1: heights equal to Rekordbox's: worst track 82%, mean 91% over 22 tracks; mean error 0.20"
   }
 }
