@@ -725,7 +725,7 @@ def check_pdb_tracks(
             "filename": (
                 e["filename"],
                 strip_dedupe(
-                    e["filename"], g["filename"], shared=same_name[e["filename"]]
+                    e["filename"], g["filename"], shared=bool(same_name[e["filename"]])
                 ),
             ),
             "tempo": (e["tempo"], g["tempo"]),
@@ -1080,6 +1080,9 @@ PVB2_POINTS, PVB2_ENTRY_BYTES, MAX_THOUSANDTHS = 400, 20, 999
 
 ARTWORK_SMALL, ARTWORK_MEDIUM = 80, 240
 JPEG_MARKER = 0xFF
+JPEG_SOF_FIRST, JPEG_SOF_LAST, JPEG_NOT_SOF = 0xC0, 0xCF, (0xC4, 0xC8, 0xCC)
+FLAC_BLOCK_FROM_END = (6, 7)  # block-size codes whose size is stored after the number
+FLAC_BLOCK_256_BASE = 8
 
 
 def jpeg_size(data: bytes) -> tuple[int, int] | None:
@@ -1091,7 +1094,7 @@ def jpeg_size(data: bytes) -> tuple[int, int] | None:
         if data[pos] != JPEG_MARKER:
             return None
         marker = data[pos + 1]
-        if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):  # noqa: PLR2004
+        if JPEG_SOF_FIRST <= marker <= JPEG_SOF_LAST and marker not in JPEG_NOT_SOF:
             return (
                 int.from_bytes(data[pos + 7 : pos + 9], "big"),
                 int.from_bytes(data[pos + 5 : pos + 7], "big"),
@@ -1124,10 +1127,10 @@ def flac_frame_at(data: bytes, at: int, block: int) -> tuple[int, int] | None:
     p = at + 5 + extra
     if bs_code in BLOCK_SIZES:
         samples = BLOCK_SIZES[bs_code]
-    elif bs_code >= 8:  # noqa: PLR2004
+    elif bs_code >= FLAC_BLOCK_256_BASE:
         samples = 256 << (bs_code - 8)
     else:  # 6 and 7: the size is stored after the numbers, in 8 or 16 bits
-        width = 1 if bs_code == 6 else 2  # noqa: PLR2004
+        width = 1 if bs_code == FLAC_BLOCK_FROM_END[0] else 2
         samples = int.from_bytes(data[p : p + width], "big") + 1
         p += width
     p += {12: 1, 13: 2, 14: 2}.get(sr_code, 0)
@@ -1141,7 +1144,7 @@ def check_flac_index(
 ) -> None:
     """Every PVB2 point must start a real FLAC frame of the file on the stick."""
     data = audio.read_bytes()
-    pos = 4
+    pos, block, total = 4, 0, 0
     while True:
         length = int.from_bytes(data[pos + 1 : pos + 4], "big")
         if (
@@ -1668,9 +1671,8 @@ def diff_content(
         # Byte offsets depend on the encoder that made the audio (the corpus audio is made
         # again here); the samples and frame sizes do not. Offsets are checked against the
         # audio file itself in the read-back.
-        keep = lambda p: [p[0], p[2]]  # noqa: E731
         bad = sum(
-            keep(a) != keep(b)
+            [a[0], a[2]] != [b[0], b[2]]
             for a, b in zip(o["pvb2"]["points"], g["pvb2"]["points"], strict=False)
         )
         if bad or o["pvb2"]["total"] != g["pvb2"]["total"]:
@@ -1989,7 +1991,7 @@ def mutate_pvb2(root: Path, rd: Readers) -> None:
     ext.write_bytes(bytes(data))
 
 
-def mutate_artwork(root: Path, rd: Readers) -> None:  # noqa: ARG001
+def mutate_artwork(root: Path, _rd: Readers) -> None:
     """Lose one cover image's medium size."""
     (root / "PIONEER/Artwork/00001/a1_m.jpg").unlink()
 
