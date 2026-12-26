@@ -7,7 +7,7 @@
 - The tamper seal the stick writer leaves is now `PIONEER/openanalysis-manifest.json` (it was `hypnosis-manifest.json`); the old names are still read.
 - No change to the specification.
 
-## Unreleased
+## v3.4.0 — 2026-12-26
 
 - **Rekordbox USB writer, closing the gaps `scripts/verify-rekordbox-usb.sh` found** (checked against Rekordbox 7.2's own export, not yet on hardware):
   - The colour detail waveform (PWV5) is written in Rekordbox's bit layout (it was not), and read back the same way.
