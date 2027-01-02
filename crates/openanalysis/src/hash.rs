@@ -72,6 +72,9 @@ pub fn audio_sha256(path: impl AsRef<Path>) -> Result<String> {
         hash_aiff(&mut f, len, &mut h)?;
     } else if head.len() >= 8 && &head[4..8] == b"ftyp" {
         hash_mp4(&mut f, len, &mut h)?;
+    } else if let Some(name) = uncovered_container(head) {
+        // Without this the MP3 scan below finds a frame-header lookalike in their bytes.
+        return Err(HashError::Unsupported(name.into()));
     } else {
         // ID3v2 may prefix FLAC and MP3 alike; look past it.
         let start = skip_id3v2(&mut f, len)?;
@@ -85,6 +88,24 @@ pub fn audio_sha256(path: impl AsRef<Path>) -> Result<String> {
         }
     }
     Ok(hex(&h.finalize()))
+}
+
+/// The name of a known audio container that spec section 3.2 does not cover, from the
+/// file's first bytes.
+fn uncovered_container(head: &[u8]) -> Option<&'static str> {
+    const MAGICS: [(&[u8], &str); 7] = [
+        (b"OggS", "Ogg"),
+        (b"DSD ", "DSF"),
+        (b"FRM8", "DSDIFF"),
+        (b"wvpk", "WavPack"),
+        (b"MAC ", "Monkey's Audio"),
+        (b"\x30\x26\xB2\x75", "ASF/WMA"),
+        (b"\x1A\x45\xDF\xA3", "Matroska/WebM"),
+    ];
+    MAGICS
+        .iter()
+        .find(|(magic, _)| head.starts_with(magic))
+        .map(|(_, name)| *name)
 }
 
 fn hex(bytes: &[u8]) -> String {
