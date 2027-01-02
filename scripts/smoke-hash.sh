@@ -45,6 +45,24 @@ for f in $files; do
 done
 
 echo
+echo "== containers without an audio_sha256 (spec 3.2): an error, never a hash =="
+# Ogg and DSF bytes contain MPEG frame header lookalikes, so they must be refused by name.
+cp vectors/click-48k.opus "$tmp/click.opus"
+printf 'DSD \034\0\0\0\0\0\0\0\377\373\220\144\377\373\220\144' > "$tmp/lookalike.dsf"
+printf 'wvpk\0\0\0\0\377\373\220\144\377\373\220\144' > "$tmp/lookalike.wv"
+for f in click.opus lookalike.dsf lookalike.wv; do
+  if out=$("$bin" hash "$tmp/$f" 2>"$tmp/err"); then
+    echo "FAIL $f got a hash: $out" >&2
+    status=1
+  elif grep -q 'unsupported container' "$tmp/err"; then
+    echo "ok   $f refused: $(sed 's/.*: unsupported/unsupported/' "$tmp/err")"
+  else
+    echo "FAIL $f: $(cat "$tmp/err")" >&2
+    status=1
+  fi
+done
+
+echo
 echo "hash: $matched/$total match expected, $stable/$total tag-proof (audio hash unchanged, file hash changed)"
 if [ "$status" -eq 0 ]; then echo "smoke-hash: all good"; else echo "smoke-hash: FAILED"; fi
 exit "$status"
